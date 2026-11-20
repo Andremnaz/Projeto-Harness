@@ -1,0 +1,20 @@
+# Java / Maven
+# a pasta target/ é criada pelo "mvn verify" (classes compiladas, relatórios)
+# o Maven recria sempre e por esta no github só cria conflitos
+#evitar push de ficheiros autogerados
+target/
+
+# Python
+# cache gerada automaticamente ao correr código Python , autogerada
+__pycache__/
+*.pyc
+# ambientes virtuais (cada um tem o seu)
+.venv/
+
+# Editores e IDEs (configurações pessoais de cada um)
+.idea/
+.vscode/
+*.swp
+
+# Sistema operativo, cada um tem o seu também
+.DS_Store
