@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  pom.xml - ficheiro que descreve o projeto ao Maven, sobre o projeto criado e não sobre a harness, por isso é que está numa pasta separada do README
+  Identifica: quem é o projeto, de que bibliotecas precisa e que ferramentas correm em cada fase
+  no ciclo de vida (validate - compile - test - package - verify - install - deploy).
+
+  Comando principal:  mvn verify, compila - corre os testes (JUnit) - mede a cobertura (JaCoCo)
+    Verifica o estilo (Checkstyle) - procura más práticas e código duplicado.
+    Se alguma destas falhar, a build falha.
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+  <!-- Versão do formato do POM. -->
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Organização dona do projeto, com o domínio ao contrário -->
+  <groupId>pt.ulisboa.fc.pes.grupocanja</groupId>
+  <!-- Nome do projeto. É também o nome do .jar gerado. -->
+  <artifactId>exemplo</artifactId>
+  <!-- SNAPSHOT = versão em desenvolvimento. -->
+  <version>0.1.0-SNAPSHOT</version>
+  <!-- o resultado do "mvn package" é um ficheiro .jar. -->
+  <packaging>jar</packaging>
+
+  <properties>
+    <!-- Compila para Java 21 . -->
+    <maven.compiler.release>21</maven.compiler.release>
+    <!-- Os ficheiros são lidos em UTF-8 -->
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+    <!-- Versões FIXAS de tudo. Isto torna a build reproduzível em qualquer máquina. -->
+    <junit.version>5.11.3</junit.version>
+    <compiler-plugin.version>3.13.0</compiler-plugin.version>
+    <surefire-plugin.version>3.5.2</surefire-plugin.version>
+    <checkstyle-plugin.version>3.6.0</checkstyle-plugin.version>
+    <checkstyle.version>10.20.1</checkstyle.version>
+    <pmd-plugin.version>3.26.0</pmd-plugin.version>
+    <jacoco-plugin.version>0.8.12</jacoco-plugin.version>
+  </properties>
+
+  <dependencies>
+    <!-- JUnit 5: framework de testes unitários -->
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <version>${junit.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+
+      <!--fase compile-->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>${compiler-plugin.version}</version>
+      </plugin>
+
+      <!--fase test, se um teste falhar, a build para aqui. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>${surefire-plugin.version}</version>
+      </plugin>
+
+      <!--JaCoCo -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>preparar-cobertura</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>relatorio-cobertura</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- checkstyle verifica se o código segue as regras do
+           ficheiro checkstyle.xml (nomes, imports, tamanho das linhas...)-->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-checkstyle-plugin</artifactId> <!--liga o checkstyle ao maven-->
+        <version>${checkstyle-plugin.version}</version>
+        <configuration>
+          <!-- as regras estão no repositório -->
+          <configLocation>checkstyle.xml</configLocation>
+          <!-- mostra as violações no terminal. -->
+          <consoleOutput>true</consoleOutput>
+          <!-- qualquer violação ou warning faz a build falhar -->
+          <violationSeverity>warning</violationSeverity>
+          <failOnViolation>true</failOnViolation>
+          <!-- verifica também o código dos testes. -->
+          <includeTestSourceDirectory>true</includeTestSourceDirectory>
+        </configuration>
+        <!-- motor que realmente lê o codigo java e aplica as regras-->
+        <dependencies>
+          <dependency>
+            <groupId>com.puppycrawl.tools</groupId>
+            <artifactId>checkstyle</artifactId>
+            <version>${checkstyle.version}</version>
+          </dependency>
+        </dependencies>
+        <executions>
+          <execution>
+            <id>verificar-estilo</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+
+      <!-- análise estática (PMD + CPD).
+           - PMD (goal check): más práticas, ex. "if aninhado que podia ser um só",
+             "catch vazio", variáveis não usadas.
+           - CPD (goal cpd-check): Copy/Paste Detector, encontra blocos de código duplicado. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-pmd-plugin</artifactId>
+        <version>${pmd-plugin.version}</version>
+        <configuration>
+          <!-- Conjunto de regras recomendado pelo próprio PMD para começar. -->
+          <rulesets>
+            <ruleset>/rulesets/java/quickstart.xml</ruleset>
+          </rulesets>
+          <!-- Mostra os problemas no terminal (por defeito só os escreve em ficheiro). -->
+          <printFailingErrors>true</printFailingErrors>
+          <!-- CPD: considera duplicado a partir de 50 "tokens" (partes do código) iguais seguidos. -->
+          <minimumTokens>50</minimumTokens>
+          <!-- Analisa também os testes. -->
+          <includeTests>true</includeTests>
+        </configuration>
+        <executions>
+          <execution>
+            <id>analise-estatica</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>check</goal>
+              <goal>cpd-check</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>
