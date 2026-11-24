@@ -12,7 +12,7 @@ A ideia deste projeto é criar um ambiente reproduzível em qualquer máquina, c
 Em construção.
 
 ## Roadmap
-- [ ] Fase 1 — template Java/Maven
+- [ ] Fase 1 — template Java/Maven (projeto Maven pequeno, onde mvn verify compila, testa, e verifica a qualidade do código)
 - [ ] ...
 (as 6 fases)
 
