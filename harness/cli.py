@@ -6,8 +6,9 @@ para poder ser testada sem simular o terminal.
 """
 
 import argparse
+import sys
 
-from harness import __version__
+from harness import __version__, scaffold
 
 # groupId usado quando a pessoa não indica --group-id.
 GROUP_ID_POR_DEFEITO = "pt.ulisboa.fc"
@@ -54,9 +55,23 @@ def main(argv=None):
     args = construir_parser().parse_args(argv)
 
     if args.comando == "new":
-        # Por agora só mostra o que ia fazer. No passo 2 passa a chamar o scaffold.
-        print(f"(por implementar) criar '{args.nome}' em '{args.destino}' "
-              f"com groupId '{args.group_id}'")
-        return 0
+        return _comando_new(args)
 
     return 1
+
+
+def _comando_new(args):
+    """harness new: chama o scaffold e traduz o resultado para mensagens no terminal."""
+    try:
+        pasta = scaffold.criar_projeto(args.nome, args.group_id, args.destino)
+    except scaffold.ErroScaffold as erro:
+        # Erros de utilização: mensagem curta, sem "traceback" do Python.
+        print(f"erro: {erro}", file=sys.stderr)
+        return 1
+
+    print(f"Projeto criado em {pasta}")
+    print(f"  package: {scaffold.calcular_package(args.nome, args.group_id)}")
+    print("Próximos passos:")
+    print(f"  cd {pasta}")
+    print("  mvn verify")
+    return 0
