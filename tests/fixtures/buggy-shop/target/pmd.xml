@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pmd xmlns="http://pmd.sourceforge.net/report/2.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://pmd.sourceforge.net/report/2.0.0 https://pmd.github.io/schema/report_2_0_0.xsd" version="7.7.0" timestamp="">
+<file name="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Carrinho.java">
+<violation beginline="14" endline="14" begincolumn="13" endcolumn="82" rule="ControlStatementBraces" ruleset="Code Style" package="pt.ulisboa.fc.pes.buggyshop" class="Carrinho" method="adicionar" externalInfoUrl="https://docs.pmd-code.org/pmd-doc-7.7.0/pmd_rules_java_codestyle.html#controlstatementbraces" priority="3">
+This statement should have braces
+</violation>
+<violation beginline="24" endline="24" begincolumn="13" endcolumn="26" rule="UnusedLocalVariable" ruleset="Best Practices" package="pt.ulisboa.fc.pes.buggyshop" class="Carrinho" method="totalCentimos" variable="numeroDeItens" externalInfoUrl="https://docs.pmd-code.org/pmd-doc-7.7.0/pmd_rules_java_bestpractices.html#unusedlocalvariable" priority="3">
+Avoid unused local variables such as 'numeroDeItens'.
+</violation>
+</file>
+<file name="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Desconto.java">
+<violation beginline="3" endline="3" begincolumn="1" endcolumn="23" rule="UnnecessaryImport" ruleset="Code Style" package="pt.ulisboa.fc.pes.buggyshop" class="Desconto" externalInfoUrl="https://docs.pmd-code.org/pmd-doc-7.7.0/pmd_rules_java_codestyle.html#unnecessaryimport" priority="4">
+Unused import 'java.util.List'
+</violation>
+</file>
+<file name="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Relatorio.java">
+<violation beginline="41" endline="41" begincolumn="23" endcolumn="37" rule="MethodNamingConventions" ruleset="Code Style" package="pt.ulisboa.fc.pes.buggyshop" class="Relatorio" method="Total_Centimos" externalInfoUrl="https://docs.pmd-code.org/pmd-doc-7.7.0/pmd_rules_java_codestyle.html#methodnamingconventions" priority="1">
+The static method name 'Total_Centimos' doesn't match '[a-z][a-zA-Z0-9]*'
+</violation>
+</file>
+</pmd>
