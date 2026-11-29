@@ -9,9 +9,11 @@ nós. A ideia central é, o agente corrige o que é seguro e explica o resto.
 
 ## Comandos
 
-| `new` | Cria um projeto Java/Maven novo, já com tudo configurado para se começar | Não usa IA |
-| `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas)
-| `fix` | Corrige os erros simples num branch à parte e avisa dos mais complexos | Sim |
+| Comando | O que faz | Usa IA? | Estado |
+|---|---|---|---|
+| `new` | Cria um projeto Java/Maven novo, já com tudo configurado para se começar | Não | ✅ feito |
+| `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas) | Não | por fazer |
+| `fix` | Corrige os erros simples num branch à parte e avisa dos mais complexos | Sim | por fazer |
 
 Opcionalmente, o `check` poderá usar o modelo de IA só para explicar os erros em linguagem simples.
 
@@ -34,6 +36,7 @@ Princípios:
 ## Requisitos
 
 | Ferramenta | Versão | Para quê |
+|---|---|---|
 | Git | qualquer recente | Controlo de versões |
 | Java (JDK) | 21 | Compilar e correr os projetos |
 | Maven | 3.9 | Build, dependências, testes e qualidade |
@@ -43,13 +46,38 @@ Princípios:
 
 ## Utilização
 
-> Os comandos `new`, `check` e `fix` ainda estão em desenvolvimento (ver [Roadmap](#roadmap)).
+> Os comandos `check` e `fix` ainda estão em desenvolvimento (ver [Roadmap](#roadmap)).
 
-Por agora já é possível testar o projeto modelo (template):
+### Criar um projeto novo
 
 ```bash
-cd templates/java-maven
+./bin/harness new loja-online --group-id io.github.maria
+```
+
+Cria a pasta `loja-online/` com:
+
+- `pom.xml` com o `groupId` e o `artifactId` do projeto;
+- o código de exemplo no package `io.github.maria.lojaonline` (o nome sem hífenes);
+- `checkstyle.xml`, `.gitignore`, `Dockerfile`, `.dockerignore` e `AGENTS.md`;
+- um repositório Git já iniciado, com um primeiro commit.
+
+Opções: `./bin/harness new --help` (por exemplo `--destino` para escolher a pasta).
+
+### Validar o projeto
+
+Com Java e Maven instalados:
+
+```bash
+cd loja-online
 mvn verify
+```
+
+Ou na sandbox Docker, sem precisar de Java nem Maven (e sem acesso à rede):
+
+```bash
+cd loja-online
+docker build -t loja-online .
+docker run --rm --network none -u "$(id -u):$(id -g)" -v "$PWD":/app loja-online
 ```
 
 O `mvn verify` corre, por esta ordem:
@@ -67,15 +95,47 @@ Se algum passo falhar, a build falha.
 ```
 Projeto_PES/
 ├── README.md
-├── .gitignore
-└── templates/
-    └── java-maven/          projeto modelo, copiado pelo comando "new"
-        ├── pom.xml          build, dependências e plugins de qualidade
-        ├── checkstyle.xml   regras de estilo
-        └── src/             código e testes de exemplo
+├── bin/harness              atalho para correr a harness
+├── harness/                 código da harness (Python, só biblioteca standard)
+│   ├── cli.py               lê os argumentos do terminal (new, check, fix)
+│   └── scaffold.py          comando new: cria o projeto a partir do template
+├── tests/                   testes da harness (unittest)
+├── templates/
+│   └── java-maven/          projeto modelo, copiado pelo comando "new"
+│       ├── pom.xml          build, dependências e plugins de qualidade
+│       ├── checkstyle.xml   regras de estilo
+│       ├── Dockerfile       sandbox (Java 21 + Maven, offline)
+│       ├── AGENTS.md        instruções para o agente de IA
+│       └── src/             código e testes de exemplo
+├── docs/adr/                decisões técnicas (ADRs)
+└── .github/workflows/ci.yml integração contínua
 ```
 
 Este repositório **é a harness** (a ferramenta), não um projeto Java. O `pom.xml` está dentro de `templates/java-maven/` porque pertence aos projetos que a harness vai criar.
+Os testes estão em `tests/`, separados do código, tal como `src/test` está separado de
+`src/main` no Maven.
+
+## Testes e integração contínua
+
+Testes da harness (incluem gerar um projeto e correr `mvn verify` nele):
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Em cada push e em cada Pull Request, o GitHub Actions (`.github/workflows/ci.yml`) corre
+automaticamente:
+
+- os testes da harness;
+- o `mvn verify` do template, guardando os relatórios (JaCoCo, Checkstyle, PMD).
+
+## Decisões técnicas
+
+As decisões importantes e as alternativas consideradas estão em [`docs/adr/`](docs/adr/):
+
+- [ADR 0001](docs/adr/0001-java-maven-nos-projetos-gerados.md) — Java 21 e Maven
+- [ADR 0002](docs/adr/0002-docker-como-sandbox.md) — Docker como sandbox
+- [ADR 0003](docs/adr/0003-harness-em-python-e-template-real.md) — Harness em Python e template como projeto real
 
 ## Regras de qualidade
 
@@ -88,6 +148,7 @@ Este repositório **é a harness** (a ferramenta), não um projeto Java. O `pom.
 - Boas práticas: `equals` sempre com `hashCode`, sem `if (x) return true; else return false;`.
 
 **PMD**: conjunto de regras `quickstart` recomendado pelo PMD.
+
 **CPD**: código duplicado a partir de 50 tokens iguais seguidos.
 
 Todas as versões das ferramentas estão fixas no `pom.xml`, para a build ser igual em qualquer
@@ -95,13 +156,13 @@ máquina.
 
 ## Roadmap
 
-**Fase 1** — Template Java/Maven: projeto pequeno onde o `mvn verify` compila, testa e
-      verifica a qualidade do código
-**Fase 2** — Comando `new` e sandbox Docker
-**Fase 3** — Comando `check`: diagnóstico unificado e projeto de exemplo com erros
-**Fase 4** — Limites do agente (`harness.yaml`) e triagem entre corrigir e avisar
-**Fase 5** — Comando `fix` com modelo local (Ollama)
-**Fase 6** — Integração contínua (GitHub Actions), documentação e entrega
+- [x] **Fase 1** (`v0.1.0`) — Template Java/Maven: projeto pequeno onde o `mvn verify`
+      compila, testa e verifica a qualidade do código
+- [x] **Fase 2** (`v0.2.0`) — Comando `new`, sandbox Docker, testes da harness e CI
+- [ ] **Fase 3** — Comando `check`: diagnóstico unificado e projeto de exemplo com erros
+- [ ] **Fase 4** — Limites do agente (`harness.yaml`) e triagem entre corrigir e avisar
+- [ ] **Fase 5** — Comando `fix` com modelo local (Ollama)
+- [ ] **Fase 6** — Documentação final, limitações e entrega
 
 ## Como contribuir
 

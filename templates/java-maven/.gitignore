@@ -1,0 +1,13 @@
+# .gitignore dos projetos gerados pela harness (copiado pelo "harness new").
+
+# Java / Maven: target/ é recriada a cada "mvn verify" (classes compiladas, relatórios).
+target/
+
+# Editores e IDEs: configurações pessoais de cada um.
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Sistema operativo
+.DS_Store

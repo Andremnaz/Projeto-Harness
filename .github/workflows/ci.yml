@@ -1,0 +1,81 @@
+# Integração contínua em cada push e em cada Pull Request, um servidor do
+# GitHub (um "runner") descarrega o repositório e corre as verificações abaixo.
+# O resultado aparece no GitHub como ✅ ou ❌ ao lado de cada commit e no PR, por isso
+# um PR que estrague a harness ou o template fica vermelho ANTES do merge.
+#
+# Há dois "jobs" que correm em paralelo, em máquinas separadas:
+#   harness   → testes da harness em Python (incluem gerar um projeto e correr mvn verify)
+#   template  → mvn verify diretamente no template (AppTest, Checkstyle, PMD, JaCoCo)
+
+name: CI
+
+# Quando corre: em pushes para qualquer branch, e em PRs que vão para o main.
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+
+  harness:
+    name: Testes da harness (Python)
+    runs-on: ubuntu-24.04            # versão fixa do sistema do runner (reprodutibilidade)
+    steps:
+      # 1. Descarregar o código deste commit.
+      - uses: actions/checkout@v5
+
+      # 2. Instalar o Python. A harness só usa a biblioteca standard: não há pip install.
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      # 3. Instalar o Java 21. Os testes da harness incluem um que gera um projeto e
+      #    corre "mvn verify" nele (o Maven já vem instalado no runner).
+      #    cache: maven guarda as dependências descarregadas entre execuções (mais rápido).
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # 4. O commit inicial dos projetos gerados precisa de uma identidade Git.
+      - name: Configurar identidade Git
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@localhost"
+
+      # 5. Correr os testes. Se algum falhar, o comando devolve código != 0 e o job fica ❌.
+      - name: Correr os testes
+        run: python -m unittest discover -s tests -v
+
+  template:
+    name: Template Java/Maven (mvn verify)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      # -B (batch): output sem cores nem animações, próprio para logs de CI.
+      # Corre a pipeline completa: compilar, testes, JaCoCo, Checkstyle, PMD e CPD.
+      - name: mvn verify no template
+        working-directory: templates/java-maven
+        run: mvn -B verify
+
+      # Guarda os relatórios (cobertura, Checkstyle, PMD) para se poderem descarregar
+      # na página da execução, mesmo quando a build falha (if: always()).
+      - name: Guardar relatórios
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: relatorios-template
+          path: |
+            templates/java-maven/target/site/jacoco/
+            templates/java-maven/target/checkstyle-result.xml
+            templates/java-maven/target/pmd.xml
+            templates/java-maven/target/cpd.xml
+          if-no-files-found: ignore
