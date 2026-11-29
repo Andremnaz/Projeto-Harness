@@ -22,17 +22,17 @@ jobs:
     runs-on: ubuntu-24.04            # versão fixa do sistema do runner (reprodutibilidade)
     steps:
       # 1. Descarregar o código deste commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # 2. Instalar o Python. A harness só usa a biblioteca standard: não há pip install.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
       # 3. Instalar o Java 21. Os testes da harness incluem um que gera um projeto e
       #    corre "mvn verify" nele (o Maven já vem instalado no runner).
       #    cache: maven guarda as dependências descarregadas entre execuções (mais rápido).
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -52,9 +52,9 @@ jobs:
     name: Template Java/Maven (mvn verify)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -70,7 +70,7 @@ jobs:
       # na página da execução, mesmo quando a build falha (if: always()).
       - name: Guardar relatórios
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: relatorios-template
           path: |
