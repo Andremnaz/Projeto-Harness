@@ -1,0 +1,66 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+  "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+  "https://checkstyle.org/dtds/configuration_1_3.dtd">
+
+<!-- checkstyle.xml - regras de estilo do projeto - código numa forma canónica
+  O pom.xml corre o Checkstyle na fase verify; qualquer violação faz a build falhar.
+  Lista de todas as regras e exemplos: https://checkstyle.org/checks.html
+
+  Estrutura:
+    Checker     → vê cada ficheiro como TEXTO (linhas, tabs, fim do ficheiro)
+    TreeWalker  → vê o CÓDIGO Java já interpretado (classes, métodos, ifs, imports)
+  Cada regra tem de estar no nível certo ("Parent Module" na documentação).
+-->
+<module name="Checker">
+
+  <!-- Todas as violações contam como erro. -->
+  <property name="severity" value="error"/>
+  <property name="charset" value="UTF-8"/>
+
+  <!-- O ficheiro acaba com uma linha vazia  -->
+  <module name="NewlineAtEndOfFile"/>
+
+  <!-- Só espaços, nada de tabs: tabs aparecem diferentes em cada editor e geram conflitos. -->
+  <module name="FileTabCharacter"/>
+
+  <!-- Linhas com no máximo 100 caracteres: mais legíveis e mais fáceis de rever num diff.
+       Os imports e packages são exceção, porque não se podem partir. -->
+  <module name="LineLength">
+    <property name="max" value="100"/>
+    <property name="ignorePattern" value="^(package|import) .*"/>
+  </module>
+
+
+  <module name="TreeWalker">
+
+    <!-- Imports -->
+    <!-- Sem imports não usados -->
+    <module name="UnusedImports"/>
+    <!-- Nada de "import java.util.*": fica claro de onde vem cada classe. -->
+    <module name="AvoidStarImport"/>
+
+    <!-- Nomes (convenções Java) -->
+    <!-- Classes: MinhaClasse -->
+    <module name="TypeName"/>
+    <!-- Métodos: meuMetodo -->
+    <module name="MethodName"/>
+    <!-- Variáveis locais: minhaVariavel -->
+    <module name="LocalVariableName"/>
+    <!-- Constantes (static final): MINHA_CONSTANTE -->
+    <module name="ConstantName"/>
+
+    <!-- Blocos -->
+    <!-- if/else/for/while sempre com { }: evita bugs ao acrescentar linhas. -->
+    <module name="NeedBraces"/>
+    <!-- Sem blocos vazios (ex.: catch {} vazio esconde erros). -->
+    <module name="EmptyBlock"/>
+
+    <!-- Boas práticas (exemplos dados nos slides da t5) -->
+    <!-- Quem reescreve equals() tem de reescrever hashCode() e vice-versa. -->
+    <module name="EqualsHashCode"/>
+    <!-- Nada de "if (x) return true; else return false;" → basta "return x;". -->
+    <module name="SimplifyBooleanReturn"/>
+
+  </module>
+</module>
