@@ -118,8 +118,11 @@ class TestCriarProjeto(unittest.TestCase):
         pasta = self.criar(template=template)
         self.assertFalse((pasta / "target").exists())
 
-    def test_inclui_gitignore(self):
-        self.assertTrue((self.criar() / ".gitignore").is_file())
+    def test_inclui_ficheiros_de_configuracao(self):
+        pasta = self.criar()
+        for nome in [".gitignore", "Dockerfile", ".dockerignore", "AGENTS.md"]:
+            with self.subTest(ficheiro=nome):
+                self.assertTrue((pasta / nome).is_file())
 
     def test_git_iniciado_com_um_commit(self):
         pasta = self.criar()
