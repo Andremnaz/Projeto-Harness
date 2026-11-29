@@ -101,9 +101,11 @@
           <configLocation>checkstyle.xml</configLocation>
           <!-- mostra as violações no terminal. -->
           <consoleOutput>true</consoleOutput>
-          <!-- qualquer violação ou warning faz a build falhar -->
+          <!-- qualquer violação ou warning faz a build falhar. Não se escreve
+               <failOnViolation>true</failOnViolation> (já é o valor por defeito) para o
+               "harness check" o poder desligar com -Dcheckstyle.failOnViolation=false
+               e ver todos os problemas de uma vez. -->
           <violationSeverity>warning</violationSeverity>
-          <failOnViolation>true</failOnViolation>
           <!-- verifica também o código dos testes. -->
           <includeTestSourceDirectory>true</includeTestSourceDirectory>
         </configuration>
