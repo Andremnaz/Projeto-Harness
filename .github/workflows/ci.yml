@@ -70,7 +70,7 @@ jobs:
       # na página da execução, mesmo quando a build falha (if: always()).
       - name: Guardar relatórios
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: relatorios-template
           path: |
