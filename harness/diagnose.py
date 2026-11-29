@@ -268,7 +268,9 @@ def _ler_cpd(caminho):
                   for f in duplicado.iter("file")]
         if not locais:
             continue
-        descricao = ", ".join(f"{ficheiro}:{linha}" for ficheiro, linha in locais)
+        # Na mensagem basta o nome do ficheiro; o caminho completo fica em "envolvidos".
+        descricao = ", ".join(f"{ficheiro.rsplit('/', 1)[-1]}:{linha}"
+                              for ficheiro, linha in locais)
         problemas.append(Problema(
             "cpd",
             f"{duplicado.get('lines')} linhas duplicadas em {descricao}",

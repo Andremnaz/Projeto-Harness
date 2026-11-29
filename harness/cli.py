@@ -7,8 +7,9 @@ para poder ser testada sem simular o terminal.
 
 import argparse
 import sys
+from pathlib import Path
 
-from harness import __version__, scaffold
+from harness import __version__, diagnose, report, scaffold
 
 # groupId usado quando a pessoa não indica --group-id.
 GROUP_ID_POR_DEFEITO = "pt.ulisboa.fc"
@@ -43,6 +44,13 @@ def construir_parser():
         help="pasta onde o projeto é criado (por defeito: a pasta atual)",
     )
 
+    # ---- harness check ----
+    p_check = sub.add_parser("check", help="diagnostica um projeto (compilação, testes, "
+                                           "estilo, más práticas, cobertura)")
+    # nargs="?": o argumento é opcional; sem ele, usa a pasta atual.
+    p_check.add_argument("pasta", nargs="?", default=".",
+                         help="pasta do projeto (por defeito: a pasta atual)")
+
     return parser
 
 
@@ -56,6 +64,8 @@ def main(argv=None):
 
     if args.comando == "new":
         return _comando_new(args)
+    if args.comando == "check":
+        return _comando_check(args)
 
     return 1
 
@@ -75,3 +85,21 @@ def _comando_new(args):
     print(f"  cd {pasta}")
     print("  mvn verify")
     return 0
+
+
+def _comando_check(args):
+    """harness check: diagnostica o projeto, mostra o resumo e grava o relatório.
+
+    Código de saída: 0 sem problemas, 1 com problemas (como o mvn), para scripts e CI.
+    """
+    pasta = Path(args.pasta)
+    try:
+        resultado = diagnose.diagnosticar(pasta)
+    except FileNotFoundError as erro:
+        print(f"erro: {erro}", file=sys.stderr)
+        return 1
+
+    nome = pasta.resolve().name
+    print(report.resumo_terminal(resultado, nome))
+    print(f"Relatório completo: {report.escrever(resultado, pasta, nome)}")
+    return 0 if resultado.ok else 1
