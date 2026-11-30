@@ -25,7 +25,7 @@ BUGGY_SHOP = RAIZ / "examples" / "buggy-shop"
 
 
 class TestNomeImagem(unittest.TestCase):
-
+    # Verifica o nome que a harness dá à imagem
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.pasta = Path(self._tmp.name) / "Loja Online"
@@ -57,7 +57,7 @@ class TestNomeImagem(unittest.TestCase):
 
 class TestComandoDocker(unittest.TestCase):
     """O comando tem de levar SEMPRE as opções de segurança."""
-
+    # Verifica o comando que tinha que ser corrido, se este for alterado a CI dá erro
     def setUp(self):
         self.cmd = sandbox.comando_docker("/tmp/proj", "harness-x:1", ["mvn", "-B", "verify"])
 
@@ -80,7 +80,7 @@ class TestComandoDocker(unittest.TestCase):
 
 
 class TestSemDockerfile(unittest.TestCase):
-
+    # Dá um erro concreto e percetível quando o projeto não tem Dockerfile
     def test_erro_claro(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(sandbox.ErroSandbox) as contexto:
@@ -90,7 +90,7 @@ class TestSemDockerfile(unittest.TestCase):
 
 @unittest.skipUnless(sandbox.docker_disponivel(), "Docker não disponível")
 class TestIntegracaoDocker(unittest.TestCase):
-
+    # Testa a criação da sandbox e o diagnóstico dentro dela
     def test_diagnostico_do_buggy_shop_dentro_do_contentor(self):
         with tempfile.TemporaryDirectory() as tmp:
             copia = Path(tmp) / "buggy-shop"
