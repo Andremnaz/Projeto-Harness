@@ -12,7 +12,8 @@ nós. A ideia central é, o agente corrige o que é seguro e explica o resto.
 | Comando | O que faz | Usa IA? | Estado |
 |---|---|---|---|
 | `new` | Cria um projeto Java/Maven novo, já com tudo configurado para se começar | Não | ✅ feito |
-| `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas) | Não | por fazer |
+| `init` | Prepara um projeto Maven que já existe (sandbox, regras, `AGENTS.md`), sem alterar o `pom.xml` | Não | ✅ feito |
+| `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas, cobertura) | Não | ✅ feito |
 | `fix` | Corrige os erros simples num branch à parte e avisa dos mais complexos | Sim | por fazer |
 
 Opcionalmente, o `check` poderá usar o modelo de IA só para explicar os erros em linguagem simples.
@@ -46,7 +47,7 @@ Princípios:
 
 ## Utilização
 
-> Os comandos `check` e `fix` ainda estão em desenvolvimento (ver [Roadmap](#roadmap)).
+> O comando `fix` ainda está em desenvolvimento (ver [Roadmap](#roadmap)).
 
 ### Criar um projeto novo
 
@@ -90,6 +91,67 @@ O `mvn verify` corre, por esta ordem:
 
 Se algum passo falhar, a build falha.
 
+### Preparar um projeto que já existe
+
+```bash
+cd o-meu-projeto
+/caminho/para/Projeto_PES/bin/harness init
+```
+
+Acrescenta só o que falta (`Dockerfile`, `.dockerignore`, `checkstyle.xml`, `AGENTS.md` e
+`target/` no `.gitignore`). **Não escreve por cima** de ficheiros que já existem e **não
+altera o `pom.xml`**: as ferramentas de qualidade que lá faltem são chamadas pelo `check`
+(ver [ADR 0005](docs/adr/0005-projetos-existentes-sem-alterar-o-pom.md)).
+Só suporta projetos Maven de um módulo (não Gradle).
+
+### Diagnosticar um projeto
+
+```bash
+./bin/harness check examples/buggy-shop
+```
+
+Saída real no projeto de exemplo com erros plantados (mensagens encurtadas):
+
+```
+(na sandbox Docker, sem rede)
+Diagnóstico de buggy-shop
+
+✓ Compilação        sem erros
+✗ Testes            2 de 9 falharam
+    CheckoutTest.java:61         expected: <5> but was: <3>
+    DescontoTest.java:16         expected: <9000> but was: <10000>
+✗ Checkstyle        4 problema(s)
+    Carrinho.java:3              [AvoidStarImport] ...
+    Carrinho.java:13             [NeedBraces] ...
+    Relatorio.java:41            [MethodName] ...
+    Desconto.java:3              [UnusedImports] ...
+✗ PMD               4 problema(s)
+    Carrinho.java:14             [ControlStatementBraces] ...
+    Carrinho.java:24             [UnusedLocalVariable] ...
+    Desconto.java:3              [UnnecessaryImport] ...
+    Relatorio.java:41            [MethodNamingConventions] ...
+✗ Duplicação (CPD)  1 problema(s)
+    Relatorio.java:13            [CodigoDuplicado] ...
+  Cobertura         linhas 61% (39/64), ramos 38% (9/24)
+
+11 problema(s) encontrado(s).
+Relatório completo: examples/buggy-shop/target/harness-report.md
+```
+
+- Corre **todas** as ferramentas, sem parar no primeiro erro
+  ([ADR 0004](docs/adr/0004-check-corre-tudo-sem-parar.md)), e junta os resultados numa
+  lista única.
+- Por defeito corre **na sandbox Docker** (sem rede, sem root); a imagem é construída
+  sozinha na primeira vez. Com `--sem-docker` corre o Maven diretamente no PC. Se o Docker
+  não estiver disponível, avisa e corre sem sandbox.
+- `✓` verificado sem problemas, `✗` com problemas, `–` não verificado (ex.: projeto sem
+  `checkstyle.xml`).
+- O relatório completo (com os stack traces dos testes) fica em
+  `target/harness-report.md`.
+- Código de saída: `0` sem problemas, `1` com problemas.
+
+A lista dos erros plantados no `buggy-shop` está em [`examples/ERROS.md`](examples/ERROS.md).
+
 ## Estrutura do repositório
 
 ```
@@ -97,9 +159,16 @@ Projeto_PES/
 ├── README.md
 ├── bin/harness              atalho para correr a harness
 ├── harness/                 código da harness (Python, só biblioteca standard)
-│   ├── cli.py               lê os argumentos do terminal (new, check, fix)
-│   └── scaffold.py          comando new: cria o projeto a partir do template
+│   ├── cli.py               lê os argumentos do terminal (new, init, check)
+│   ├── scaffold.py          comandos new e init: cria / prepara projetos
+│   ├── diagnose.py          comando check: corre o Maven e lê os relatórios
+│   ├── report.py            resumo no terminal e relatório Markdown
+│   └── sandbox.py           corre comandos no Docker com as regras de segurança
 ├── tests/                   testes da harness (unittest)
+│   └── fixtures/            relatórios e projetos de exemplo usados nos testes
+├── examples/
+│   ├── buggy-shop/          projeto com erros plantados (demonstração do check/fix)
+│   └── ERROS.md             lista desses erros
 ├── templates/
 │   └── java-maven/          projeto modelo, copiado pelo comando "new"
 │       ├── pom.xml          build, dependências e plugins de qualidade
@@ -117,7 +186,10 @@ Os testes estão em `tests/`, separados do código, tal como `src/test` está se
 
 ## Testes e integração contínua
 
-Testes da harness (incluem gerar um projeto e correr `mvn verify` nele):
+Testes da harness. Além dos testes unitários, incluem testes de integração que geram um
+projeto e correm o Maven a sério, no PC e no Docker, sobre o `buggy-shop`, um projeto novo e
+um projeto "alheio" (JUnit 4, sem ferramentas no pom). Os que precisam do Maven ou do Docker
+são saltados se não estiverem instalados.
 
 ```bash
 python3 -m unittest discover -s tests -v
@@ -136,6 +208,8 @@ As decisões importantes e as alternativas consideradas estão em [`docs/adr/`](
 - [ADR 0001](docs/adr/0001-java-maven-nos-projetos-gerados.md) — Java 21 e Maven
 - [ADR 0002](docs/adr/0002-docker-como-sandbox.md) — Docker como sandbox
 - [ADR 0003](docs/adr/0003-harness-em-python-e-template-real.md) — Harness em Python e template como projeto real
+- [ADR 0004](docs/adr/0004-check-corre-tudo-sem-parar.md) — O check corre todas as ferramentas, sem parar no primeiro erro
+- [ADR 0005](docs/adr/0005-projetos-existentes-sem-alterar-o-pom.md) — Projetos existentes sem alterar o pom.xml
 
 ## Regras de qualidade
 
@@ -159,7 +233,8 @@ máquina.
 - [x] **Fase 1** (`v0.1.0`) — Template Java/Maven: projeto pequeno onde o `mvn verify`
       compila, testa e verifica a qualidade do código
 - [x] **Fase 2** (`v0.2.0`) — Comando `new`, sandbox Docker, testes da harness e CI
-- [ ] **Fase 3** — Comando `check`: diagnóstico unificado e projeto de exemplo com erros
+- [x] **Fase 3** (`v0.3.0`) — Comandos `check` (diagnóstico unificado, na sandbox Docker) e
+      `init` (projetos existentes), e projeto de exemplo com erros
 - [ ] **Fase 4** — Limites do agente (`harness.yaml`) e triagem entre corrigir e avisar
 - [ ] **Fase 5** — Comando `fix` com modelo local (Ollama)
 - [ ] **Fase 6** — Documentação final, limitações e entrega
