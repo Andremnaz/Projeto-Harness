@@ -9,7 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from harness import __version__, diagnose, report, scaffold
+from harness import __version__, diagnose, report, sandbox, scaffold
 
 # groupId usado quando a pessoa não indica --group-id.
 GROUP_ID_POR_DEFEITO = "pt.ulisboa.fc"
@@ -50,6 +50,9 @@ def construir_parser():
     # nargs="?": o argumento é opcional; sem ele, usa a pasta atual.
     p_check.add_argument("pasta", nargs="?", default=".",
                          help="pasta do projeto (por defeito: a pasta atual)")
+    # action="store_true": é uma opção sem valor; se aparecer, args.sem_docker = True.
+    p_check.add_argument("--sem-docker", action="store_true",
+                         help="corre o Maven diretamente no PC, sem a sandbox Docker")
 
     return parser
 
@@ -93,13 +96,35 @@ def _comando_check(args):
     Código de saída: 0 sem problemas, 1 com problemas (como o mvn), para scripts e CI.
     """
     pasta = Path(args.pasta)
+    executar, onde = _escolher_executor(args.sem_docker)
     try:
-        resultado = diagnose.diagnosticar(pasta)
-    except FileNotFoundError as erro:
+        resultado = diagnose.diagnosticar(pasta, executar=executar)
+    except (FileNotFoundError, sandbox.ErroSandbox) as erro:
         print(f"erro: {erro}", file=sys.stderr)
         return 1
 
     nome = pasta.resolve().name
+    print(f"({onde})")
     print(report.resumo_terminal(resultado, nome))
     print(f"Relatório completo: {report.escrever(resultado, pasta, nome)}")
     return 0 if resultado.ok else 1
+
+
+def _escolher_executor(sem_docker):
+    """Decide onde corre o Maven: na sandbox Docker (por defeito) ou diretamente no PC.
+
+    Se o Docker não estiver disponível, o check continua sem sandbox mas avisa: para um
+    diagnóstico (que só lê o projeto) é aceitável. O fix, que altera código, vai exigir
+    a sandbox.
+    """
+    if sem_docker:
+        return diagnose.executar_local, "sem sandbox: Maven no PC"
+    if not sandbox.docker_disponivel():
+        print("aviso: o Docker não está disponível; a correr sem sandbox (Maven no PC).",
+              file=sys.stderr)
+        return diagnose.executar_local, "sem sandbox: Maven no PC"
+
+    def executar(pasta, comando):
+        return sandbox.executar_docker(pasta, comando,
+                                       avisar=lambda m: print(m, file=sys.stderr))
+    return executar, "na sandbox Docker, sem rede"

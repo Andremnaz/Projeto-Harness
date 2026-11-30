@@ -100,8 +100,8 @@ class TestComandoCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with mock.patch.object(diagnose, "diagnosticar",
                                    return_value=diagnostico_buggy_shop()) as falso:
-                codigo, saida, _ = self.correr("check", tmp)
-            falso.assert_called_once_with(Path(tmp))
+                codigo, saida, _ = self.correr("check", tmp, "--sem-docker")
+            falso.assert_called_once_with(Path(tmp), executar=diagnose.executar_local)
             self.assertTrue((Path(tmp) / "target" / "harness-report.md").is_file())
         self.assertEqual(1, codigo)
         self.assertIn("11 problema(s)", saida)
@@ -111,13 +111,13 @@ class TestComandoCheck(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             limpo = Diagnostico([], compilou=True, testes_total=4)
             with mock.patch.object(diagnose, "diagnosticar", return_value=limpo):
-                codigo, saida, _ = self.correr("check", tmp)
+                codigo, saida, _ = self.correr("check", tmp, "--sem-docker")
         self.assertEqual(0, codigo)
         self.assertIn("Sem problemas.", saida)
 
     def test_pasta_sem_pom_da_erro_sem_traceback(self):
         with tempfile.TemporaryDirectory() as tmp:
-            codigo, _, erros = self.correr("check", tmp)
+            codigo, _, erros = self.correr("check", tmp, "--sem-docker")
         self.assertEqual(1, codigo)
         self.assertIn("não há pom.xml", erros)
 
