@@ -21,18 +21,28 @@ FROM maven:3.9.9-eclipse-temurin-21@sha256:3a4ab3276a087bf276f79cae96b1af04f5373
 # MAVEN_ARGS é lido pelo Maven 3.9 em todas as execuções.
 ENV MAVEN_ARGS="-B -Dmaven.repo.local=/opt/m2"
 
-WORKDIR /app
-
-# 1- Só o pom.xml e as regras primeiro: esta camada fica em cache e as dependências só
-#    voltam a ser descarregadas quando o pom.xml muda (não quando muda o código).
+# A imagem só leva as FERRAMENTAS (Java, Maven, plugins e dependências), nunca o código do
+# projeto: o código entra com -v quando se corre o contentor. Assim a imagem constrói-se
+# mesmo num projeto com erros (é para esses que o "harness check" e o "fix" existem) e só
+# precisa de ser reconstruída quando o pom.xml ou o checkstyle.xml mudam.
+WORKDIR /aquecer
 COPY pom.xml checkstyle.xml ./
-RUN mvn dependency:go-offline -q
 
-# 2- O código. A build completa aqui descarrega o resto dos plugins (que o go-offline
-#    não apanha) e prova logo que a imagem consegue compilar e testar o projeto.
-COPY src ./src
-RUN mvn verify -q && rm -rf target \
+# "Aquecer" a cache: corre o mvn verify num mini-projeto descartável (uma classe e um teste
+# vazios) só para o Maven descarregar TODOS os plugins (compilador, surefire, JaCoCo,
+# Checkstyle, PMD...). O dependency:go-offline sozinho não apanha alguns deles.
+# As opções -D...=false/true impedem que o mini-projeto falhe por causa das regras.
+RUN mkdir -p src/main/java/aquecer src/test/java/aquecer \
+    && printf 'package aquecer;\n\npublic final class A {\n    private A() {\n    }\n}\n' \
+       > src/main/java/aquecer/A.java \
+    && printf 'package aquecer;\n\nimport org.junit.jupiter.api.Test;\n\nclass ATest {\n    @Test\n    void vazio() {\n    }\n}\n' \
+       > src/test/java/aquecer/ATest.java \
+    && mvn verify -q -Dmaven.test.failure.ignore=true -Dcheckstyle.failOnViolation=false \
+       -Dpmd.failOnViolation=false -Dcpd.failOnViolation=false \
+    && rm -rf /aquecer \
     && chmod -R a+rwX /opt/m2
+
+WORKDIR /app
 
 # Comando por defeito: "mvn verify" em modo offline (-o), porque tudo o que é preciso já
 # está na imagem. Funciona com --network none.
