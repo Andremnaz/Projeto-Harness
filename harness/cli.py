@@ -44,6 +44,12 @@ def construir_parser():
         help="pasta onde o projeto é criado (por defeito: a pasta atual)",
     )
 
+    # ---- harness init ----
+    p_init = sub.add_parser("init", help="prepara um projeto Maven que já existe "
+                                         "(sandbox, regras, AGENTS.md) sem alterar o pom.xml")
+    p_init.add_argument("pasta", nargs="?", default=".",
+                        help="pasta do projeto (por defeito: a pasta atual)")
+
     # ---- harness check ----
     p_check = sub.add_parser("check", help="diagnostica um projeto (compilação, testes, "
                                            "estilo, más práticas, cobertura)")
@@ -67,6 +73,8 @@ def main(argv=None):
 
     if args.comando == "new":
         return _comando_new(args)
+    if args.comando == "init":
+        return _comando_init(args)
     if args.comando == "check":
         return _comando_check(args)
 
@@ -128,3 +136,24 @@ def _escolher_executor(sem_docker):
         return sandbox.executar_docker(pasta, comando,
                                        avisar=lambda m: print(m, file=sys.stderr))
     return executar, "na sandbox Docker, sem rede"
+
+
+def _comando_init(args):
+    """harness init: adota um projeto existente e diz o que foi acrescentado."""
+    try:
+        acrescentados, mantidos = scaffold.adotar_projeto(args.pasta)
+    except scaffold.ErroScaffold as erro:
+        print(f"erro: {erro}", file=sys.stderr)
+        return 1
+
+    pasta = Path(args.pasta).resolve()
+    print(f"Projeto preparado: {pasta}")
+    for nome in acrescentados:
+        print(f"  + {nome}")
+    for nome in mantidos:
+        print(f"  = {nome} (já existia, não foi alterado)")
+    print("O pom.xml não foi alterado.")
+    print("Próximos passos:")
+    print(f"  harness check {args.pasta}")
+    print("  git add . && git commit   (quando estiver satisfeito com as alterações)")
+    return 0
