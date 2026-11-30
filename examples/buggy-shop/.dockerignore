@@ -1,0 +1,7 @@
+# Ficheiros que o "docker build" NÃO envia para dentro da imagem:
+# resultados de builds, histórico Git e configurações pessoais.
+target/
+.git/
+.idea/
+.vscode/
+*.iml

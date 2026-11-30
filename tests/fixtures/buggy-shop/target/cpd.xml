@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pmd-cpd xmlns="https://pmd-code.org/schema/cpd-report"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         pmdVersion="7.7.0"
+         timestamp=""
+         version="1.0.0"
+         xsi:schemaLocation="https://pmd-code.org/schema/cpd-report https://pmd.github.io/schema/cpd-report_1_0_0.xsd">
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Carrinho.java"
+         totalNumberOfTokens="130"/>
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Checkout.java"
+         totalNumberOfTokens="103"/>
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Desconto.java"
+         totalNumberOfTokens="54"/>
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Pagamento.java"
+         totalNumberOfTokens="11"/>
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Produto.java"
+         totalNumberOfTokens="53"/>
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Relatorio.java"
+         totalNumberOfTokens="207"/>
+   <file path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Stock.java"
+         totalNumberOfTokens="112"/>
+   <file path="/app/src/test/java/pt/ulisboa/fc/pes/buggyshop/CarrinhoTest.java"
+         totalNumberOfTokens="148"/>
+   <file path="/app/src/test/java/pt/ulisboa/fc/pes/buggyshop/CheckoutTest.java"
+         totalNumberOfTokens="225"/>
+   <file path="/app/src/test/java/pt/ulisboa/fc/pes/buggyshop/DescontoTest.java"
+         totalNumberOfTokens="61"/>
+   <duplication lines="15" tokens="80">
+      <file begintoken="371"
+            column="38"
+            endcolumn="18"
+            endline="27"
+            endtoken="450"
+            line="13"
+            path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Relatorio.java"/>
+      <file begintoken="453"
+            column="39"
+            endcolumn="18"
+            endline="41"
+            endtoken="532"
+            line="27"
+            path="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Relatorio.java"/>
+      <codefragment><![CDATA[    public static String resumoDiario(List<Integer> vendasCentimos) {
+        int total = 0;
+        int maior = 0;
+        for (int venda : vendasCentimos) {
+            total += venda;
+            if (venda > maior) {
+                maior = venda;
+            }
+        }
+        int media = vendasCentimos.isEmpty() ? 0 : total / vendasCentimos.size();
+        return "vendas=" + vendasCentimos.size() + " total=" + total + " media=" + media
+            + " maior=" + maior;
+    }
+
+    public static String resumoSemanal(List<Integer> vendasCentimos) {
+]]></codefragment>
+   </duplication>
+</pmd-cpd>

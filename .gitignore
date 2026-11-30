@@ -3,6 +3,8 @@
 # o Maven recria sempre e por esta no github só cria conflitos
 #evitar push de ficheiros autogerados
 target/
+# exceção: relatórios de exemplo usados nos testes da harness (tests/test_diagnose.py)
+!tests/fixtures/*/target/
 
 # Python
 # cache gerada automaticamente ao correr código Python , autogerada

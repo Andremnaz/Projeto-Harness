@@ -136,3 +136,59 @@ def _iniciar_git(pasta):
     if not configurado.stdout.strip():
         identidade = ["-c", "user.name=harness", "-c", "user.email=harness@localhost"]
     git(*identidade, "commit", "-m", "chore: projeto gerado pela harness")
+
+
+# ---------------------------------------------------------------- comando init
+
+# Ficheiros do template que um projeto existente recebe com "harness init".
+FICHEIROS_ADOTAR = ["Dockerfile", ".dockerignore", "checkstyle.xml", "AGENTS.md"]
+
+
+def adotar_projeto(pasta, template=TEMPLATE_JAVA_MAVEN):
+    """harness init: prepara um projeto Maven que JÁ EXISTE para ser usado pela harness.
+
+    Acrescenta só o que falta (sandbox, regras de estilo, instruções para o agente) e
+    nunca escreve por cima de ficheiros do utilizador nem altera o pom.xml: as
+    ferramentas de qualidade que faltem no pom são chamadas pelo check (ver ADR 0005).
+
+    Devolve (ficheiros acrescentados, ficheiros que já existiam e foram mantidos).
+    """
+    pasta = Path(pasta).resolve()
+    pom = pasta / "pom.xml"
+    if not pom.is_file():
+        if (pasta / "build.gradle").is_file() or (pasta / "build.gradle.kts").is_file():
+            raise ErroScaffold("projetos Gradle não são suportados (só Maven).")
+        raise ErroScaffold(f"não há pom.xml em '{pasta}': não parece um projeto Maven.")
+    if "<modules>" in pom.read_text(encoding="utf-8"):
+        raise ErroScaffold("projetos Maven com vários módulos não são suportados.")
+
+    acrescentados, mantidos = [], []
+    for nome in FICHEIROS_ADOTAR:
+        destino = pasta / nome
+        if destino.exists():
+            mantidos.append(nome)
+            continue
+        texto = (template / nome).read_text(encoding="utf-8")
+        if nome == "AGENTS.md":
+            # A frase sobre as classes de exemplo só faz sentido em projetos novos.
+            texto = "".join(linha for linha in texto.splitlines(keepends=True)
+                            if "`App` e `AppTest`" not in linha)
+        destino.write_text(texto, encoding="utf-8")
+        acrescentados.append(nome)
+
+    # .gitignore: o do utilizador mantém-se; só se garante que ignora o target/.
+    gitignore = pasta / ".gitignore"
+    if not gitignore.exists():
+        shutil.copyfile(template / ".gitignore", gitignore)
+        acrescentados.append(".gitignore")
+    else:
+        texto = gitignore.read_text(encoding="utf-8")
+        if not any(linha.strip().strip("/") == "target" for linha in texto.splitlines()):
+            separador = "" if texto.endswith("\n") or not texto else "\n"
+            gitignore.write_text(texto + separador + "\n# harness: resultados do Maven\ntarget/\n",
+                                 encoding="utf-8")
+            acrescentados.append(".gitignore (target/)")
+        else:
+            mantidos.append(".gitignore")
+
+    return acrescentados, mantidos

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<checkstyle version="10.20.1">
+<file name="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Carrinho.java">
+<error line="3" column="17" severity="error" message="A forma de importação &apos;.*&apos; deveria ser evitada - java.util.*." source="com.puppycrawl.tools.checkstyle.checks.imports.AvoidStarImportCheck"/>
+<error line="13" column="9" severity="error" message="A estrutura &apos;if&apos; deve utilizar &apos;{}&apos;s." source="com.puppycrawl.tools.checkstyle.checks.blocks.NeedBracesCheck"/>
+</file>
+<file name="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Relatorio.java">
+<error line="41" column="23" severity="error" message="O nome &apos;Total_Centimos&apos; deve condizer com o padrão &apos;^[a-z][a-zA-Z0-9]*$&apos;." source="com.puppycrawl.tools.checkstyle.checks.naming.MethodNameCheck"/>
+</file>
+<file name="/app/src/main/java/pt/ulisboa/fc/pes/buggyshop/Desconto.java">
+<error line="3" column="8" severity="error" message="Importação não utilizada - java.util.List." source="com.puppycrawl.tools.checkstyle.checks.imports.UnusedImportsCheck"/>
+</file>
+</checkstyle>
