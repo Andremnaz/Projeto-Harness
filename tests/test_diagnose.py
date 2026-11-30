@@ -28,6 +28,13 @@ FIXTURE = RAIZ / "tests" / "fixtures" / "buggy-shop"
 BUGGY_SHOP = RAIZ / "examples" / "buggy-shop"
 PACKAGE = "src/main/java/pt/ulisboa/fc/pes/buggyshop"
 
+# pom mínimo de um projeto criado pela harness (com as três ferramentas no pom).
+POM_COM_FERRAMENTAS = ("<project><build><plugins>"
+                       "<plugin><artifactId>jacoco-maven-plugin</artifactId></plugin>"
+                       "<plugin><artifactId>maven-checkstyle-plugin</artifactId></plugin>"
+                       "<plugin><artifactId>maven-pmd-plugin</artifactId></plugin>"
+                       "</plugins></build></project>")
+
 
 class TestLerRelatorios(unittest.TestCase):
     """Leitura dos relatórios reais do buggy-shop."""
@@ -143,7 +150,8 @@ class TestDiagnosticarComExecutorFalso(unittest.TestCase):
     def test_corre_em_modo_diagnostico_e_le_os_relatorios(self):
         with tempfile.TemporaryDirectory() as tmp:
             projeto = Path(tmp)
-            (projeto / "pom.xml").write_text("<project/>")
+            # pom de um projeto da harness: já tem as ferramentas todas.
+            (projeto / "pom.xml").write_text(POM_COM_FERRAMENTAS)
             # Relatório antigo: tem de ser apagado antes de correr.
             (projeto / "target").mkdir()
             (projeto / "target" / "lixo-antigo.xml").write_text("x")
@@ -160,6 +168,73 @@ class TestDiagnosticarComExecutorFalso(unittest.TestCase):
         self.assertEqual([diagnose.COMANDO_DIAGNOSTICO], comandos)
         self.assertIn("-Dmaven.test.failure.ignore=true", comandos[0])
         self.assertEqual(11, len(d.problemas))
+
+
+class TestComandoParaProjetosExistentes(unittest.TestCase):
+    """Projetos que já existiam: as ferramentas em falta no pom são chamadas pelo comando,
+    sem alterar o pom.xml do utilizador."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.pasta = Path(self._tmp.name)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def comando(self, pom, com_checkstyle_xml=True):
+        (self.pasta / "pom.xml").write_text(pom)
+        if com_checkstyle_xml:
+            (self.pasta / "checkstyle.xml").write_text("<module name='Checker'/>")
+        return diagnose.comando_diagnostico(self.pasta)
+
+    def test_pom_da_harness_usa_o_comando_simples(self):
+        self.assertEqual(diagnose.COMANDO_DIAGNOSTICO, self.comando(POM_COM_FERRAMENTAS))
+
+    def test_pom_sem_ferramentas_acrescenta_goals_com_versao_fixa(self):
+        cmd = self.comando("<project/>")
+        self.assertIn(f"{diagnose.CHECKSTYLE}:check", cmd)
+        self.assertIn(f"{diagnose.PMD}:check", cmd)
+        self.assertIn(f"{diagnose.PMD}:cpd-check", cmd)
+        self.assertIn(f"{diagnose.JACOCO}:report", cmd)
+        self.assertIn("-Dmaven.test.failure.ignore=true", cmd)
+
+    def test_jacoco_prepara_antes_dos_testes_e_relata_depois(self):
+        cmd = self.comando("<project/>")
+        verify = cmd.index("verify")
+        self.assertLess(cmd.index(f"{diagnose.JACOCO}:prepare-agent"), verify)
+        self.assertGreater(cmd.index(f"{diagnose.JACOCO}:report"), verify)
+
+    def test_sem_checkstyle_xml_nao_corre_checkstyle(self):
+        cmd = self.comando("<project/>", com_checkstyle_xml=False)
+        self.assertNotIn(f"{diagnose.CHECKSTYLE}:check", cmd)
+
+    def test_versoes_iguais_as_do_template(self):
+        # As versões fixas do check têm de ser as mesmas do pom e do Dockerfile do template,
+        # senão a imagem Docker (offline) não teria os plugins que o check pede.
+        template = RAIZ / "templates" / "java-maven"
+        pom = (template / "pom.xml").read_text(encoding="utf-8")
+        dockerfile = (template / "Dockerfile").read_text(encoding="utf-8")
+        for coordenada in [diagnose.JACOCO, diagnose.CHECKSTYLE, diagnose.PMD]:
+            with self.subTest(plugin=coordenada):
+                versao = coordenada.rsplit(":", 1)[1]
+                self.assertIn(versao, pom)
+                self.assertIn(coordenada, dockerfile)
+
+
+class TestFerramentasNaoVerificadas(unittest.TestCase):
+
+    def test_sem_relatorio_nao_conta_como_verificada(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = diagnose.ler_relatorios(tmp, "[INFO] BUILD SUCCESS", 0)
+        self.assertTrue(d.verificou("teste"))
+        self.assertFalse(d.verificou("checkstyle"))
+        self.assertFalse(d.verificou("pmd"))
+
+    def test_relatorios_do_buggy_shop_contam_como_verificados(self):
+        d = diagnose.ler_relatorios(FIXTURE)
+        for ferramenta in ["compilacao", "teste", "checkstyle", "pmd", "cpd"]:
+            with self.subTest(ferramenta=ferramenta):
+                self.assertTrue(d.verificou(ferramenta))
 
 
 @unittest.skipIf(shutil.which("mvn") is None, "Maven não instalado")

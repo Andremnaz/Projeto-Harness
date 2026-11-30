@@ -31,8 +31,7 @@ def resumo_terminal(diagnostico, nome):
         estado = _estado(diagnostico, chave, problemas)
         if estado is None:
             continue
-        simbolo = "✓" if not problemas and "não correu" not in estado else "✗"
-        linhas.append(f"{simbolo} {titulo:<17} {estado}")
+        linhas.append(f"{_simbolo(problemas, estado)} {titulo:<17} {estado}")
         for p in problemas:
             linhas.append(f"    {_local(p):<28} {_regra(p)}{_primeira_linha(p.mensagem)}")
     if diagnostico.cobertura:
@@ -101,10 +100,28 @@ def _estado(diagnostico, chave, problemas):
     if not diagnostico.compilou:
         # Sem compilar, o Maven não chega a correr os testes nem as análises.
         return "não correu (a compilação falhou)"
+    if not diagnostico.verificou(chave):
+        # Sem relatório, não se pode dizer "sem problemas": simplesmente não se verificou
+        # (ex.: projeto existente sem checkstyle.xml; correr "harness init").
+        return "não verificado"
     if chave == "teste":
+        if diagnostico.testes_total == 0:
+            return "nenhum teste encontrado"
         return (f"{len(problemas)} de {diagnostico.testes_total} falharam" if problemas
                 else f"{diagnostico.testes_total} passaram")
     return f"{len(problemas)} problema(s)" if problemas else "sem problemas"
+
+
+_SEM_RESULTADO = ("não verificado", "nenhum teste encontrado")
+
+
+def _simbolo(problemas, estado):
+    """✗ há problemas ou não correu; – não verificado; ✓ verificado e sem problemas."""
+    if problemas or estado.startswith("não correu"):
+        return "✗"
+    if estado in _SEM_RESULTADO:
+        return "–"
+    return "✓"
 
 
 def _local(problema):

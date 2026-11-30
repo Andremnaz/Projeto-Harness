@@ -41,6 +41,13 @@ COMANDO_DIAGNOSTICO = [
     "-Dcpd.failOnViolation=false",          # nem o código duplicado
 ]
 
+# Projetos que já existiam podem não ter as ferramentas de qualidade no pom.xml.
+# Em vez de alterar o pom do utilizador (ver ADR 0005), o check chama-as diretamente
+# pela linha de comandos, com versões FIXAS (as mesmas do template e do Dockerfile).
+JACOCO = "org.jacoco:jacoco-maven-plugin:0.8.12"
+CHECKSTYLE = "org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0"
+PMD = "org.apache.maven.plugins:maven-pmd-plugin:3.26.0"
+
 # Erro de compilação na saída do Maven, ex.:
 # [ERROR] /app/src/main/java/x/App.java:[12,9] cannot find symbol
 ERRO_COMPILACAO = re.compile(r"^\[ERROR\] (\S+\.java):\[(\d+),\d+\] (.+)$", re.MULTILINE)
@@ -82,10 +89,16 @@ class Diagnostico:
     testes_total: int = 0
     cobertura: Cobertura | None = None
     saida_maven: str = ""
+    # Ferramentas que chegaram a correr (têm relatório). None = todas (útil nos testes).
+    # Uma ferramenta que não correu NÃO pode aparecer como "sem problemas".
+    verificadas: set[str] | None = None
 
     @property
     def ok(self):
         return not self.problemas
+
+    def verificou(self, ferramenta):
+        return self.verificadas is None or ferramenta in self.verificadas
 
     def por_ferramenta(self, ferramenta):
         return [p for p in self.problemas if p.ferramenta == ferramenta]
@@ -111,8 +124,38 @@ def diagnosticar(pasta, executar=executar_local):
     # aparecer como se fosse desta (ex.: testes que já não existem).
     shutil.rmtree(pasta / "target", ignore_errors=True)
 
-    codigo, saida = executar(pasta, COMANDO_DIAGNOSTICO)
+    codigo, saida = executar(pasta, comando_diagnostico(pasta))
     return ler_relatorios(pasta, saida, codigo)
+
+
+def comando_diagnostico(pasta):
+    """O comando Maven para esta pasta.
+
+    Num projeto criado pela harness, o pom.xml já liga todas as ferramentas à fase verify
+    e basta COMANDO_DIAGNOSTICO. Num projeto que já existia, as que faltam no pom são
+    acrescentadas como goals explícitos (ex.: maven-pmd-plugin:3.26.0:check), sem tocar
+    no pom.xml.
+    """
+    pasta = Path(pasta)
+    pom = (pasta / "pom.xml").read_text(encoding="utf-8")
+    antes, depois = [], []
+
+    if "jacoco-maven-plugin" not in pom:
+        # prepare-agent tem de correr ANTES dos testes, e report depois.
+        antes.append(f"{JACOCO}:prepare-agent")
+        depois.append(f"{JACOCO}:report")
+    if "maven-checkstyle-plugin" not in pom and (pasta / "checkstyle.xml").is_file():
+        # Sem checkstyle.xml não há regras para aplicar ("harness init" copia-o).
+        depois += [f"{CHECKSTYLE}:check",
+                   "-Dcheckstyle.config.location=checkstyle.xml",
+                   "-Dcheckstyle.includeTestSourceDirectory=true",
+                   "-Dcheckstyle.consoleOutput=true",
+                   "-Dcheckstyle.violationSeverity=warning"]
+    if "maven-pmd-plugin" not in pom:
+        depois += [f"{PMD}:check", f"{PMD}:cpd-check"]
+
+    mvn, batch, verify, *opcoes = COMANDO_DIAGNOSTICO
+    return [mvn, batch, *antes, verify, *depois, *opcoes]
 
 
 def ler_relatorios(pasta, saida_maven="", codigo_maven=0):
@@ -135,12 +178,21 @@ def ler_relatorios(pasta, saida_maven="", codigo_maven=0):
         erros = [linha for linha in saida_maven.splitlines() if linha.startswith("[ERROR]")]
         problemas.append(Problema("maven", "\n".join(erros[:15]) or "o Maven falhou"))
 
+    # Uma ferramenta só conta como verificada se deixou o seu relatório.
+    relatorios = {"checkstyle": target / "checkstyle-result.xml",
+                  "pmd": target / "pmd.xml",
+                  "cpd": target / "cpd.xml"}
+    verificadas = {"compilacao"} | {f for f, r in relatorios.items() if r.is_file()}
+    if compilou:
+        verificadas.add("teste")
+
     return Diagnostico(
         problemas=problemas,
         compilou=compilou,
         testes_total=testes_total,
         cobertura=_ler_jacoco(target / "site" / "jacoco" / "jacoco.xml"),
         saida_maven=saida_maven,
+        verificadas=verificadas,
     )
 
 
