@@ -12,6 +12,8 @@ antigo passa a "substituído por ADR XXXX".
 | [0001](0001-java-maven-nos-projetos-gerados.md) | Java 21 e Maven como stack dos projetos gerados | 
 | [0002](0002-docker-como-sandbox.md) | Docker como sandbox dos projetos e do agente | 
 | [0003](0003-harness-em-python-e-template-real.md) | Harness em Python (só stdlib) e template como projeto real | 
+| [0004](0004-check-corre-tudo-sem-parar.md) | O check corre todas as ferramentas, sem parar no primeiro erro |
+| [0005](0005-projetos-existentes-sem-alterar-o-pom.md) | Suportar projetos existentes sem alterar o pom.xml do utilizador |
 
 ## Modelo para um ADR novo
 
