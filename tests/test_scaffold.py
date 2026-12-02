@@ -120,7 +120,7 @@ class TestCriarProjeto(unittest.TestCase):
 
     def test_inclui_ficheiros_de_configuracao(self):
         pasta = self.criar()
-        for nome in [".gitignore", "Dockerfile", ".dockerignore", "AGENTS.md"]:
+        for nome in [".gitignore", "Dockerfile", ".dockerignore", "AGENTS.md", "harness.toml"]:
             with self.subTest(ficheiro=nome):
                 self.assertTrue((pasta / nome).is_file())
 

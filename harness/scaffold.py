@@ -141,7 +141,8 @@ def _iniciar_git(pasta):
 # ---------------------------------------------------------------- comando init
 
 # Ficheiros do template que um projeto existente recebe com "harness init".
-FICHEIROS_ADOTAR = ["Dockerfile", ".dockerignore", "checkstyle.xml", "AGENTS.md"]
+FICHEIROS_ADOTAR = ["Dockerfile", ".dockerignore", "checkstyle.xml", "AGENTS.md",
+                    "harness.toml"]
 
 
 def adotar_projeto(pasta, template=TEMPLATE_JAVA_MAVEN):
