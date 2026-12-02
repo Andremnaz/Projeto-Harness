@@ -28,14 +28,21 @@ class ModeloOllama:
         self.url = url if url.startswith("http") else f"http://{url}"
         self.timeout = timeout       # em CPU, uma resposta pode demorar minutos
 
-    def disponivel(self):
-        """True se o Ollama responde e tem o modelo descarregado."""
+    def _modelos(self):
+        """Nomes dos modelos descarregados, ou None se o Ollama não responde."""
         try:
             with urllib.request.urlopen(f"{self.url}/api/tags", timeout=5) as resposta:
-                modelos = json.load(resposta).get("models", [])
+                return {m.get("name") for m in json.load(resposta).get("models", [])}
         except (urllib.error.URLError, OSError, ValueError):
-            return False
-        nomes = {m.get("name") for m in modelos}
+            return None
+
+    def disponivel_servidor(self):
+        """True se o Ollama está a correr (com ou sem este modelo)."""
+        return self._modelos() is not None
+
+    def disponivel(self):
+        """True se o Ollama responde e tem o modelo descarregado."""
+        nomes = self._modelos() or set()
         return self.nome in nomes or f"{self.nome}:latest" in nomes
 
     def perguntar(self, prompt):

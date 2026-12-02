@@ -9,7 +9,8 @@ import argparse
 import sys
 from pathlib import Path
 
-from harness import __version__, agent, diagnose, llm, policy, report, sandbox, scaffold
+from harness import (__version__, agent, diagnose, doctor, llm, policy, report, sandbox,
+                     scaffold)
 
 # groupId usado quando a pessoa não indica --group-id.
 GROUP_ID_POR_DEFEITO = "pt.ulisboa.fc"
@@ -27,6 +28,13 @@ def construir_parser():
     # Subcomandos: "harness new ...", e mais tarde "harness check ..." e "harness fix ...".
     # required=True: correr "harness" sem comando dá erro e mostra a ajuda.
     sub = parser.add_subparsers(dest="comando", required=True, metavar="comando")
+
+    # ---- harness doctor ----
+    p_doctor = sub.add_parser("doctor", help="verifica se o PC tem o que a harness precisa "
+                                             "e diz como instalar o que falta")
+    p_doctor.add_argument("pasta", nargs="?", default=".",
+                          help="projeto cujo harness.toml indica o modelo (por defeito: a "
+                               "pasta atual)")
 
     # ---- harness new ----
     p_new = sub.add_parser("new", help="cria um projeto Java/Maven novo a partir do template")
@@ -82,6 +90,8 @@ def main(argv=None):
     """
     args = construir_parser().parse_args(argv)
 
+    if args.comando == "doctor":
+        return _comando_doctor(args)
     if args.comando == "new":
         return _comando_new(args)
     if args.comando == "init":
@@ -218,3 +228,12 @@ def _comando_fix(args):
     print(f"Relatório completo: {report.escrever_fix(resultado, pasta)}")
     return 0
 
+
+def _comando_doctor(args):
+    """harness doctor: o primeiro comando num PC novo.
+
+    Código de saída 0 se já se pode usar o check (o essencial); 1 se falta algo para isso.
+    """
+    resultados = doctor.diagnosticar_sistema(args.pasta)
+    print(doctor.texto(resultados))
+    return 0 if "check" in doctor.comandos_disponiveis(resultados) else 1
