@@ -1,7 +1,7 @@
 """Testes do agente (harness/agent.py) e do cliente do modelo (harness/llm.py).
 
 O modelo verdadeiro (Ollama) é lento e não é determinístico, por isso os testes usam um
-MODELO FALSO (stub, t5): uma lista de respostas pré-definidas. Assim testa-se o que é da
+MODELO FALSO: uma lista de respostas pré-definidas. Assim testa-se o que é da
 harness, que é o que importa:
     - extrair o código da resposta do modelo;
     - REJEITAR propostas que violem os limites (ex.: @SuppressWarnings);
