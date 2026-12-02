@@ -7,10 +7,50 @@ A harness prepara o projeto com boas práticas de engenharia de software (build,
 estática, Git, CI) e põe um agente de IA a trabalhar dentro dos limites definidos por
 nós. A ideia central é, o agente corrige o que é seguro e explica o resto. 
 
+## Começar em 5 minutos
+
+O `git clone` traz o código e a configuração; as ferramentas do sistema (Python, Git,
+Docker, Ollama) têm de estar instaladas no PC. O `doctor` diz o que falta e como instalar:
+
+```bash
+git clone git@github.com:Andremnaz/Projeto-Harness.git
+cd Projeto-Harness
+./bin/harness doctor
+```
+
+```
+Verificação do sistema
+
+✓ Python                     3.14.4
+✓ Git                        2.53.0
+✓ Docker                     29.1.3 (sandbox disponível)
+✓ Java/Maven                 Java 21.0.13.0.3, Maven 3.9.12
+✗ Ollama                     instalado, mas não está a correr
+    → sudo systemctl start ollama   (ou: ollama serve)
+✗ Modelo qwen2.5-coder:7b    Ollama indisponível
+    → ollama pull qwen2.5-coder:7b   (depois de instalar o Ollama)
+
+Pode usar: new, init, check
+Para usar o fix: resolva os ✗ acima.
+```
+
+Depois, para ver a harness a funcionar num projeto com erros plantados de propósito:
+
+```bash
+./bin/harness check examples/buggy-shop
+```
+
+E para confirmar que tudo funciona como esperado, os testes da harness:
+
+```bash
+python3 -m unittest discover -s tests
+```
+
 ## Comandos
 
 | Comando | O que faz | Usa IA? | Estado |
 |---|---|---|---|
+| `doctor` | Verifica se o PC tem o que a harness precisa e diz como instalar o que falta | Não | ✅ feito |
 | `new` | Cria um projeto Java/Maven novo, já com tudo configurado para se começar | Não | ✅ feito |
 | `init` | Prepara um projeto Maven que já existe (sandbox, regras, `AGENTS.md`), sem alterar o `pom.xml` | Não | ✅ feito |
 | `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas, cobertura) | Não | ✅ feito |
@@ -232,7 +272,8 @@ Projeto_PES/
 ├── README.md
 ├── bin/harness              atalho para correr a harness
 ├── harness/                 código da harness (Python, só biblioteca standard)
-│   ├── cli.py               lê os argumentos do terminal (new, init, check, fix)
+│   ├── cli.py               lê os argumentos do terminal (doctor, new, init, check, fix)
+│   ├── doctor.py            comando doctor: verifica as ferramentas do PC
 │   ├── scaffold.py          comandos new e init: cria / prepara projetos
 │   ├── diagnose.py          comando check: corre o Maven e lê os relatórios
 │   ├── report.py            resumo no terminal e relatório Markdown
