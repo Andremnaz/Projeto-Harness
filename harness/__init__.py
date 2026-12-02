@@ -7,4 +7,4 @@
 #   scaffold  cria um projeto novo a partir de templates/java-maven  (comando new)
 
 
-__version__ = "0.3.0" # harness --version
+__version__ = "0.5.0" # harness --version
