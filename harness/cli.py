@@ -9,7 +9,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from harness import __version__, diagnose, report, sandbox, scaffold
+from harness import __version__, agent, diagnose, llm, policy, report, sandbox, scaffold
 
 # groupId usado quando a pessoa não indica --group-id.
 GROUP_ID_POR_DEFEITO = "pt.ulisboa.fc"
@@ -60,6 +60,17 @@ def construir_parser():
     p_check.add_argument("--sem-docker", action="store_true",
                          help="corre o Maven diretamente no PC, sem a sandbox Docker")
 
+    # ---- harness fix ----
+    p_fix = sub.add_parser("fix", help="o agente corrige os problemas simples num branch "
+                                       "e avisa dos complexos")
+    p_fix.add_argument("pasta", nargs="?", default=".",
+                       help="pasta do projeto (repositório Git; por defeito: a pasta atual)")
+    p_fix.add_argument("--modelo", help="modelo do Ollama (por defeito: o do harness.toml)")
+    p_fix.add_argument("--sem-docker", action="store_true",
+                       help="verifica as correções no PC, sem a sandbox (menos seguro)")
+    p_fix.add_argument("--sem-hipoteses", action="store_true",
+                       help="não pede ao modelo explicações para os avisos (mais rápido)")
+
     return parser
 
 
@@ -77,6 +88,8 @@ def main(argv=None):
         return _comando_init(args)
     if args.comando == "check":
         return _comando_check(args)
+    if args.comando == "fix":
+        return _comando_fix(args)
 
     return 1
 
@@ -157,3 +170,51 @@ def _comando_init(args):
     print(f"  harness check {args.pasta}")
     print("  git add . && git commit   (quando estiver satisfeito com as alterações)")
     return 0
+
+
+def _comando_fix(args):
+    """harness fix: corre o agente e mostra o que foi corrigido e o que ficou como aviso.
+
+    Ao contrário do check, o fix EXIGE a sandbox por defeito: as correções do modelo são
+    código que o Maven vai executar (nos testes). Sem Docker, só com --sem-docker.
+    """
+    pasta = Path(args.pasta)
+    try:
+        politica = policy.carregar(pasta)
+    except (ValueError, OSError) as erro:
+        print(f"erro: {erro}", file=sys.stderr)
+        return 1
+
+    modelo = llm.ModeloOllama(args.modelo or politica.modelo)
+    if not modelo.disponivel():
+        print(f"erro: o modelo '{modelo.nome}' não está disponível no Ollama ({modelo.url}).\n"
+              f"  Instale o Ollama e descarregue o modelo: ollama pull {modelo.nome}",
+              file=sys.stderr)
+        return 1
+
+    if args.sem_docker:
+        print("aviso: sem sandbox: o código proposto pelo modelo corre no seu PC.",
+              file=sys.stderr)
+        executar, onde = diagnose.executar_local, "sem sandbox: Maven no PC"
+    elif not sandbox.docker_disponivel():
+        print("erro: o fix precisa do Docker (sandbox). Use --sem-docker para correr sem ela.",
+              file=sys.stderr)
+        return 1
+    else:
+        executar, onde = _escolher_executor(False)
+
+    def mostrar(mensagem):
+        print(mensagem, flush=True)
+
+    print(f"(modelo {modelo.nome}, {onde})")
+    try:
+        resultado = agent.corrigir(pasta, modelo, politica, executar, avisar=mostrar,
+                                   com_hipoteses=not args.sem_hipoteses)
+    except (agent.ErroFix, sandbox.ErroSandbox, llm.ErroModelo, FileNotFoundError) as erro:
+        print(f"erro: {erro}", file=sys.stderr)
+        return 1
+
+    print(report.resumo_fix(resultado))
+    print(f"Relatório completo: {report.escrever_fix(resultado, pasta)}")
+    return 0
+
