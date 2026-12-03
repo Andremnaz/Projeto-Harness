@@ -67,6 +67,15 @@ class TestVerificacoes(unittest.TestCase):
         self.assertEqual("aviso", r.estado)
         self.assertIn("21", r.detalhe)
 
+    def test_comando_harness_instalado(self):
+        r = self.verificar(doctor.verificar_comando, {"harness"})
+        self.assertEqual("ok", r.estado)
+
+    def test_comando_harness_em_falta_sugere_o_install(self):
+        r = self.verificar(doctor.verificar_comando, set())
+        self.assertEqual("aviso", r.estado)
+        self.assertIn("./install.sh", r.sugestao)
+
     def test_python_atual_esta_ok(self):
         # Os próprios testes correm num Python ≥ 3.11 (é requisito da harness).
         self.assertEqual("ok", doctor.verificar_python().estado)
