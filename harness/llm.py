@@ -5,7 +5,7 @@ nunca sai da máquina (ADR 0006). O modelo só recebe texto e devolve texto: nun
 comandos nem mexe em ficheiros. Quem decide o que fazer com a resposta é a harness.
 
 Qualquer objeto com o método perguntar(prompt) -> str serve de modelo. Isso permite usar
-um ModeloFalso (stub, t5) nos testes, sem precisar do Ollama.
+um modelo falso nos testes, sem precisar do Ollama.
 """
 
 import json
