@@ -118,6 +118,10 @@ Cria a pasta `loja-online/` com:
 - `pom.xml` com o `groupId` e o `artifactId` do projeto;
 - o código de exemplo no package `io.github.maria.lojaonline` (o nome sem hífenes);
 - `checkstyle.xml`, `.gitignore`, `Dockerfile`, `.dockerignore`, `AGENTS.md` e `harness.toml`;
+- `.editorconfig` e `.pre-commit-config.yaml` (estilo dos ficheiros e Checkstyle antes de
+  cada commit; os hooks ficam instalados se o `pre-commit` existir no PC);
+- `.github/workflows/ci.yml`: CI (`mvn verify` em cada push/PR) e CD (o `.jar` é publicado
+  numa GitHub Release em cada tag `v*`);
 - um repositório Git já iniciado, com um primeiro commit.
 
 Opções: `./bin/harness new --help` (por exemplo `--destino` para escolher a pasta).
@@ -157,7 +161,8 @@ cd o-meu-projeto
 ```
 
 Acrescenta só o que falta (`Dockerfile`, `.dockerignore`, `checkstyle.xml`, `AGENTS.md`,
-`harness.toml` e `target/` no `.gitignore`). **Não escreve por cima** de ficheiros que já existem e **não
+`harness.toml`, `.editorconfig`, `.pre-commit-config.yaml`, `.github/workflows/ci.yml` e
+`target/` no `.gitignore`). **Não escreve por cima** de ficheiros que já existem e **não
 altera o `pom.xml`**: as ferramentas de qualidade que lá faltem são chamadas pelo `check`
 (ver [ADR 0005](docs/adr/0005-projetos-existentes-sem-alterar-o-pom.md)).
 Só suporta projetos Maven de um módulo (não Gradle).
@@ -323,7 +328,9 @@ Projeto_PES/
 │       ├── harness.toml     limites do agente
 │       └── src/             código e testes de exemplo
 ├── docs/adr/                decisões técnicas (ADRs)
-└── .github/workflows/ci.yml integração contínua
+└── .github/workflows/
+    ├── ci.yml               integração contínua (testes em cada push/PR)
+    └── release.yml          entrega contínua (release em cada tag v*)
 ```
 
 Este repositório **é a harness** (a ferramenta), não um projeto Java. O `pom.xml` está dentro de `templates/java-maven/` porque pertence aos projetos que a harness vai criar.
@@ -347,6 +354,11 @@ automaticamente:
 - os testes da harness;
 - o `mvn verify` do template, guardando os relatórios (JaCoCo, Checkstyle, PMD).
 
+**Entrega contínua** (`.github/workflows/release.yml`): ao fazer push de uma tag `v*`
+(`git tag -a v1.0.0 -m "..." && git push origin v1.0.0`), os testes correm e, se passarem,
+é criada uma GitHub Release com o pacote da harness (`.zip` e `.tar.gz`) e as notas geradas
+a partir dos commits e PRs. Ver [ADR 0007](docs/adr/0007-entrega-continua-e-pre-commit.md).
+
 ## Decisões técnicas
 
 As decisões importantes e as alternativas consideradas estão em [`docs/adr/`](docs/adr/):
@@ -357,6 +369,7 @@ As decisões importantes e as alternativas consideradas estão em [`docs/adr/`](
 - [ADR 0004](docs/adr/0004-check-corre-tudo-sem-parar.md) — O check corre todas as ferramentas, sem parar no primeiro erro
 - [ADR 0005](docs/adr/0005-projetos-existentes-sem-alterar-o-pom.md) — Projetos existentes sem alterar o pom.xml
 - [ADR 0006](docs/adr/0006-agente-local-corrige-o-seguro-e-avisa.md) — O agente: modelo local, limites e corrigir/avisar
+- [ADR 0007](docs/adr/0007-entrega-continua-e-pre-commit.md) — Entrega contínua por tags e pre-commit nos projetos gerados
 
 ## Regras de qualidade
 

@@ -120,9 +120,22 @@ class TestCriarProjeto(unittest.TestCase):
 
     def test_inclui_ficheiros_de_configuracao(self):
         pasta = self.criar()
-        for nome in [".gitignore", "Dockerfile", ".dockerignore", "AGENTS.md", "harness.toml"]:
+        for nome in [".gitignore", "Dockerfile", ".dockerignore", "AGENTS.md", "harness.toml",
+                     ".editorconfig", ".pre-commit-config.yaml", ".github/workflows/ci.yml"]:
             with self.subTest(ficheiro=nome):
                 self.assertTrue((pasta / nome).is_file())
+
+    def test_ci_do_projeto_verifica_e_publica_release_nas_tags(self):
+        ci = (self.criar() / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("mvn -B verify", ci)                       # CI: em cada push/PR
+        self.assertIn('tags: ["v*"]', ci)                        # CD: em cada tag v*
+        self.assertIn("needs: verificar", ci)                    # só publica se passou
+        self.assertIn("gh release create", ci)
+
+    @unittest.skipIf(shutil.which("pre-commit") is None, "pre-commit não instalado")
+    def test_hooks_do_pre_commit_ficam_instalados(self):
+        pasta = self.criar()
+        self.assertTrue((pasta / ".git" / "hooks" / "pre-commit").is_file())
 
     def test_git_iniciado_com_um_commit(self):
         pasta = self.criar()

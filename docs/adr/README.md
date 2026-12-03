@@ -15,6 +15,7 @@ antigo passa a "substituído por ADR XXXX".
 | [0004](0004-check-corre-tudo-sem-parar.md) | O check corre todas as ferramentas, sem parar no primeiro erro |
 | [0005](0005-projetos-existentes-sem-alterar-o-pom.md) | Suportar projetos existentes sem alterar o pom.xml do utilizador |
 | [0006](0006-agente-local-corrige-o-seguro-e-avisa.md) | O agente: modelo local, limites impostos pela harness, corrigir o seguro e avisar o resto |
+| [0007](0007-entrega-continua-e-pre-commit.md) | Entrega contínua por tags e pre-commit nos projetos gerados |
 
 ## Modelo para um ADR novo
 
