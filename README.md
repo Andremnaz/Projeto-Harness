@@ -15,6 +15,7 @@ Docker, Ollama) têm de estar instaladas no PC. O `doctor` diz o que falta e com
 ```bash
 git clone git@github.com:Andremnaz/Projeto-Harness.git
 cd Projeto-Harness
+./install.sh          # uma vez: passa a poder escrever só "harness" (num terminal novo)
 ./bin/harness doctor
 ```
 
@@ -95,17 +96,24 @@ Princípios:
 
 Dentro da pasta do repositório, a harness corre-se com `./bin/harness`. O `./` é preciso
 porque o terminal só procura comandos nas pastas da variável `PATH`, e a pasta atual não
-está lá (por segurança). Para escrever só `harness` em qualquer pasta, acrescenta-se a pasta
-`bin/` deste repositório ao `PATH` (é a convenção: `bin/` guarda os executáveis):
+está lá (por segurança). Para escrever só `harness`, em qualquer pasta, corre-se **uma vez**
+por PC:
 
 ```bash
-echo 'export PATH="$HOME/caminho/para/Projeto_PES/bin:$PATH"' >> ~/.bashrc
-source ~/.bashrc
+./install.sh
+```
+
+Cria um atalho `~/.local/bin/harness` para o `bin/harness` deste repositório (por isso um
+`git pull` atualiza logo o comando) e, se `~/.local/bin` não estiver no `PATH`,
+acrescenta-a ao `~/.bashrc`. Não precisa de `sudo`. Depois, num terminal novo:
+
+```bash
 harness --version
 ```
 
-(Troque `caminho/para` pelo sítio onde está o repositório.) Os exemplos abaixo usam
-`./bin/harness`, que funciona sempre a partir da raiz do repositório.
+Para desinstalar: `./install.sh --remover`. O `harness doctor` diz se o comando está
+instalado. Os exemplos abaixo usam `./bin/harness`, que funciona sempre a partir da raiz
+do repositório.
 
 ### Criar um projeto novo
 
@@ -303,6 +311,7 @@ alteração tocar no projeto:
 Projeto_PES/
 ├── README.md
 ├── bin/harness              atalho para correr a harness
+├── install.sh               instala o comando harness (atalho em ~/.local/bin)
 ├── harness/                 código da harness (Python, só biblioteca standard)
 │   ├── cli.py               lê os argumentos do terminal (doctor, new, init, check, fix)
 │   ├── doctor.py            comando doctor: verifica as ferramentas do PC
