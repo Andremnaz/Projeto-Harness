@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Atalho para correr a harness: ./bin/harness new loja-online
+# (ou só "harness ...", depois de correr ./install.sh, que cria um atalho para este ficheiro)
 #
+# readlink -f segue os atalhos (links simbólicos) até a este ficheiro verdadeiro, para
+# saber onde está o repositório mesmo quando se chama ~/.local/bin/harness.
 # PYTHONPATH aponta para a raiz do repositório (a pasta acima de bin/), para o Python
 # encontrar o package harness/. Não se faz "cd": assim o projeto é criado na pasta
 # onde a pessoa está, e não dentro do repositório da harness.
 # "$@" passa todos os argumentos para o Python; exec substitui este script pelo Python,
 # por isso o código de saída é o da harness.
-PYTHONPATH="$(dirname "$0")/.." exec python3 -m harness "$@"
+AQUI="$(dirname "$(readlink -f "$0")")"
+PYTHONPATH="$AQUI/.." exec python3 -m harness "$@"
