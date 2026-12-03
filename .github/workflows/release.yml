@@ -1,0 +1,59 @@
+# Entrega contínua da harness (t4).
+#
+# A harness não é um serviço web: "entregar" é publicar uma versão que se possa
+# descarregar. Quando se cria uma tag de versão:
+#     git tag -a v1.0.0 -m "..." && git push origin v1.0.0
+# este workflow corre os testes todos e, só se passarem, cria a GitHub Release com o
+# pacote da harness e as notas geradas a partir dos commits e PRs desde a versão anterior.
+# Ver ADR 0007.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  testes:
+    name: Testes antes de publicar
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Configurar identidade Git
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@localhost"
+      - name: Correr os testes
+        run: python -m unittest discover -s tests -v
+
+  publicar:
+    name: Publicar a release
+    needs: testes                # só publica se os testes passaram
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write            # necessário para criar a release
+    steps:
+      - uses: actions/checkout@v5
+      # git archive: o pacote tem exatamente os ficheiros da tag (o que está no Git),
+      # sem target/, caches nem ficheiros locais.
+      - name: Gerar o pacote
+        run: |
+          git archive --format=zip --prefix="harness-$GITHUB_REF_NAME/" \
+            -o "harness-$GITHUB_REF_NAME.zip" "$GITHUB_REF_NAME"
+          git archive --format=tar.gz --prefix="harness-$GITHUB_REF_NAME/" \
+            -o "harness-$GITHUB_REF_NAME.tar.gz" "$GITHUB_REF_NAME"
+      - name: Criar a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "harness-$GITHUB_REF_NAME.zip" "harness-$GITHUB_REF_NAME.tar.gz" \
+            --title "Harness $GITHUB_REF_NAME" --generate-notes

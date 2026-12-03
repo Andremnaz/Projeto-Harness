@@ -1,0 +1,21 @@
+# EditorConfig (t5): define o mesmo estilo de ficheiro em qualquer editor (VS Code, IntelliJ,
+# vim...), para não haver diferenças de espaços, tabs ou fins de linha entre os elementos
+# da equipa (e o agente). A maioria dos editores lê este ficheiro sozinha.
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Configuração (XML, YAML, TOML): indentação de 2 espaços.
+[*.{xml,yml,yaml,toml}]
+indent_size = 2
+
+# Em Markdown, dois espaços no fim da linha são uma quebra de linha: não os apagar.
+[*.md]
+trim_trailing_whitespace = false

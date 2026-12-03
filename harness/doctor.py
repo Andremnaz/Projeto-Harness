@@ -93,6 +93,15 @@ def verificar_maven():
                      "sudo apt install openjdk-21-jdk maven (só para usar --sem-docker)")
 
 
+def verificar_comando():
+    """O comando "harness" está instalado (dá para o escrever em qualquer pasta)?"""
+    caminho = shutil.which("harness")
+    if caminho:
+        return Resultado("Comando harness", "ok", caminho)
+    return Resultado("Comando harness", "aviso", "não instalado (usa-se ./bin/harness)",
+                     "./install.sh   (na pasta do repositório; depois: harness ...)")
+
+
 def verificar_ollama(modelo):
     """Devolve dois resultados: o serviço Ollama e o modelo configurado."""
     cliente = llm.ModeloOllama(modelo)
@@ -124,7 +133,8 @@ def diagnosticar_sistema(pasta="."):
         modelo = policy.carregar(Path(pasta)).modelo
     except (ValueError, OSError):
         modelo = policy.Politica().modelo
-    resultados = [verificar_python(), verificar_git(), verificar_docker(), verificar_maven()]
+    resultados = [verificar_python(), verificar_git(), verificar_comando(), verificar_docker(),
+                  verificar_maven()]
     resultados += verificar_ollama(modelo)
     return resultados
 

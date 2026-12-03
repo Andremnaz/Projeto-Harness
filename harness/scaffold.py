@@ -137,12 +137,18 @@ def _iniciar_git(pasta):
         identidade = ["-c", "user.name=harness", "-c", "user.email=harness@localhost"]
     git(*identidade, "commit", "-m", "chore: projeto gerado pela harness")
 
+    # Hooks do pre-commit (.pre-commit-config.yaml): só se o pre-commit estiver instalado.
+    # Faz-se DEPOIS do primeiro commit, para esse commit não ter de descarregar os hooks.
+    if shutil.which("pre-commit") and (pasta / ".pre-commit-config.yaml").is_file():
+        subprocess.run(["pre-commit", "install"], cwd=pasta, capture_output=True, text=True)
+
 
 # ---------------------------------------------------------------- comando init
 
 # Ficheiros do template que um projeto existente recebe com "harness init".
 FICHEIROS_ADOTAR = ["Dockerfile", ".dockerignore", "checkstyle.xml", "AGENTS.md",
-                    "harness.toml"]
+                    "harness.toml", ".editorconfig", ".pre-commit-config.yaml",
+                    ".github/workflows/ci.yml"]
 
 
 def adotar_projeto(pasta, template=TEMPLATE_JAVA_MAVEN):
@@ -174,6 +180,7 @@ def adotar_projeto(pasta, template=TEMPLATE_JAVA_MAVEN):
             # A frase sobre as classes de exemplo só faz sentido em projetos novos.
             texto = "".join(linha for linha in texto.splitlines(keepends=True)
                             if "`App` e `AppTest`" not in linha)
+        destino.parent.mkdir(parents=True, exist_ok=True)     # ex.: .github/workflows/
         destino.write_text(texto, encoding="utf-8")
         acrescentados.append(nome)
 
