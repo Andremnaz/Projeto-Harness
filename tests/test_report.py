@@ -5,7 +5,7 @@ O relatório é testado com o diagnóstico dos relatórios de exemplo do buggy-s
 
 O comando check é testado sem correr o Maven: unittest.mock.patch substitui
 temporariamente diagnose.diagnosticar por uma função que devolve um diagnóstico pronto
-(um mock, t5). Assim testa-se só o que o cli faz: mostrar, gravar e devolver o código.
+Assim testa-se só o que o cli faz: mostrar, gravar e devolver o código.
 """
 
 import contextlib

@@ -1,0 +1,42 @@
+# harness.toml — os limites que o programador impõe ao agente do "harness fix".
+#
+# Quem aplica estes limites é a HARNESS (harness/policy.py), não o modelo: qualquer
+# alteração proposta que os viole é rejeitada antes de tocar no projeto. Ver ADR 0006.
+# Formato TOML: lido com o tomllib, que já vem com o Python (sem dependências).
+
+[agente]
+# Modelo de IA local (Ollama). O 7b corrige melhor; o 3b é mais rápido em PCs sem GPU.
+modelo = "qwen2.5-coder:7b"
+
+# Máximo de correções que o agente tenta numa execução do "harness fix".
+max_iteracoes = 10
+
+# Tentativas por problema antes de desistir e o passar a aviso.
+max_tentativas_por_problema = 2
+
+[limites]
+# Ficheiros que o agente PODE alterar (padrões glob, relativos ao projeto).
+pode_editar = ["src/main/java/**"]
+
+# Ficheiros que NUNCA pode alterar, mesmo que estejam em pode_editar.
+# Os testes são o "juiz": se o agente os pudesse mudar, podia fazer batota.
+proibido = ["src/test/**", "pom.xml", "checkstyle.xml", "Dockerfile", ".github/**",
+            "harness.toml", "AGENTS.md"]
+
+# Máximo de linhas alteradas (acrescentadas + removidas) numa só correção.
+max_linhas_alteradas = 30
+
+# Texto que uma correção não pode introduzir (desligar regras não é corrigir).
+texto_proibido = ["@SuppressWarnings", "CHECKSTYLE:OFF", "NOPMD", "@Disabled", "@Ignore"]
+
+[triagem]
+# Ferramentas cujos problemas o agente tenta corrigir sozinho.
+auto_corrigir = ["compilacao", "checkstyle", "pmd", "teste"]
+
+# Ferramentas cujos problemas só geram um aviso (ex.: código duplicado pede um
+# refactoring que envolve decisões de design).
+so_avisar = ["cpd", "maven"]
+
+# Um teste a falhar que use mais classes do projeto do que isto é considerado um problema
+# de "contexto" (várias classes, regra de negócio): o agente só avisa, não tenta corrigir.
+max_classes_envolvidas = 2

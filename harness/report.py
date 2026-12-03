@@ -151,3 +151,87 @@ def _cobertura(c):
     ramos = c.percentagem(c.ramos_cobertos, c.ramos_total)
     return (f"linhas {linhas:.0f}% ({c.linhas_cobertas}/{c.linhas_total}), "
             f"ramos {ramos:.0f}% ({c.ramos_cobertos}/{c.ramos_total})")
+
+
+# ---------------------------------------------------------------- relatório do fix
+
+def resumo_fix(resultado):
+    """Texto para o terminal no fim do harness fix."""
+    linhas = ["", "Resultado do fix", ""]
+    if resultado.commits:
+        linhas.append(f"✓ {len(resultado.commits)} correção(ões) no branch {resultado.branch}:")
+        for commit, ficheiro, regras in resultado.commits:
+            linhas.append(f"    {commit}  {_local_ficheiro(ficheiro):<20} {', '.join(regras)}")
+    else:
+        linhas.append("  Nenhuma correção aceite (nada foi alterado).")
+    rejeitadas = [t for t in resultado.tentativas if not t.aceite]
+    if rejeitadas:
+        linhas.append(f"✗ {len(rejeitadas)} tentativa(s) rejeitada(s) pela harness")
+    if resultado.avisos:
+        linhas.append(f"! {len(resultado.avisos)} aviso(s) para um humano:")
+        for aviso in resultado.avisos:
+            linhas.append(f"    {_local(aviso.problema):<28} {aviso.motivo}")
+    antes, depois = len(resultado.antes.problemas), len(resultado.depois.problemas)
+    linhas += ["", f"Problemas: {antes} antes → {depois} depois (no branch do fix)."]
+    if resultado.commits:
+        linhas += ["Para rever:   git diff "
+                   f"{resultado.branch_original}..{resultado.branch}",
+                   f"Para aceitar: git merge {resultado.branch}"]
+    return "\n".join(linhas)
+
+
+def markdown_fix(resultado, nome):
+    """Relatório completo do fix: correções, tentativas rejeitadas e avisos."""
+    md = [f"# Fix de `{nome}`", "",
+          f"Gerado por `harness fix` (harness {__version__}). Branch: `{resultado.branch}` "
+          f"(a partir de `{resultado.branch_original}`).", "",
+          f"Problemas: **{len(resultado.antes.problemas)} antes → "
+          f"{len(resultado.depois.problemas)} depois**.", "",
+          "## Correções aceites", ""]
+    if resultado.commits:
+        md += ["| Commit | Ficheiro | Problemas resolvidos |", "|---|---|---|"]
+        for commit, ficheiro, regras in resultado.commits:
+            md.append(f"| `{commit}` | `{ficheiro}` | {', '.join(regras)} |")
+    else:
+        md.append("Nenhuma.")
+    md += ["", "Cada correção foi verificada pelo `check` (na sandbox) antes do commit: os "
+           "problemas desapareceram e não apareceram outros.", ""]
+
+    rejeitadas = [t for t in resultado.tentativas if not t.aceite]
+    if rejeitadas:
+        md += ["## Tentativas rejeitadas pela harness", "",
+               "| Ficheiro | Motivo |", "|---|---|"]
+        md += [f"| `{t.ficheiro}` | {_celula(t.motivo)} |" for t in rejeitadas]
+        md.append("")
+
+    md += ["## Avisos (para um humano decidir)", ""]
+    if not resultado.avisos:
+        md.append("Nenhum.")
+    for aviso in resultado.avisos:
+        p = aviso.problema
+        md += [f"### {p.regra or p.ferramenta} — `{_local(p)}`", "",
+               f"- **Porque não foi corrigido:** {aviso.motivo}",
+               f"- **Mensagem:** {_celula(p.mensagem)}"]
+        if aviso.envolvidos:
+            md.append("- **Ficheiros envolvidos:** "
+                      + ", ".join(f"`{f}`" for f in aviso.envolvidos))
+        if getattr(aviso, "hipotese", ""):
+            md += ["", "> **Hipótese do modelo** (pode estar errada; confirme antes de agir):",
+                   ">", "> " + aviso.hipotese.replace("\n", "\n> ")]
+        if p.detalhe:
+            md += ["", "```", p.detalhe, "```"]
+        md.append("")
+    return "\n".join(md)
+
+
+def escrever_fix(resultado, pasta, nome=None):
+    """Grava o relatório do fix em <pasta>/target/harness-fix.md e devolve o caminho."""
+    pasta = Path(pasta)
+    destino = pasta / "target" / "harness-fix.md"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    destino.write_text(markdown_fix(resultado, nome or pasta.resolve().name), encoding="utf-8")
+    return destino
+
+
+def _local_ficheiro(ficheiro):
+    return ficheiro.rsplit("/", 1)[-1]
