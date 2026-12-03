@@ -144,6 +144,11 @@ def comando_diagnostico(pasta):
         # prepare-agent tem de correr ANTES dos testes, e report depois.
         antes.append(f"{JACOCO}:prepare-agent")
         depois.append(f"{JACOCO}:report")
+    elif "<goal>report</goal>" not in pom:
+        # O pom já mede a cobertura (prepare-agent) mas não gera o relatório: só se
+        # acrescenta o report. Nunca um segundo prepare-agent: dois agentes de cobertura
+        # na mesma JVM rebentam os testes (issue #6).
+        depois.append(f"{JACOCO}:report")
     if "maven-checkstyle-plugin" not in pom and (pasta / "checkstyle.xml").is_file():
         # Sem checkstyle.xml não há regras para aplicar ("harness init" copia-o).
         depois += [f"{CHECKSTYLE}:check",
