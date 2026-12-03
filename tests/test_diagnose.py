@@ -30,7 +30,8 @@ PACKAGE = "src/main/java/pt/ulisboa/fc/pes/buggyshop"
 
 # pom mínimo de um projeto criado pela harness (com as três ferramentas no pom).
 POM_COM_FERRAMENTAS = ("<project><build><plugins>"
-                       "<plugin><artifactId>jacoco-maven-plugin</artifactId></plugin>"
+                       "<plugin><artifactId>jacoco-maven-plugin</artifactId>"
+                       "<goal>prepare-agent</goal><goal>report</goal></plugin>"
                        "<plugin><artifactId>maven-checkstyle-plugin</artifactId></plugin>"
                        "<plugin><artifactId>maven-pmd-plugin</artifactId></plugin>"
                        "</plugins></build></project>")
@@ -203,6 +204,15 @@ class TestComandoParaProjetosExistentes(unittest.TestCase):
         verify = cmd.index("verify")
         self.assertLess(cmd.index(f"{diagnose.JACOCO}:prepare-agent"), verify)
         self.assertGreater(cmd.index(f"{diagnose.JACOCO}:report"), verify)
+
+    def test_jacoco_no_pom_sem_report_so_acrescenta_o_report(self):
+        # Issue #6: nunca um segundo prepare-agent (dois agentes rebentam a JVM dos testes).
+        pom = ("<project><build><plugins><plugin><artifactId>jacoco-maven-plugin</artifactId>"
+               "<executions><execution><goals><goal>prepare-agent</goal></goals></execution>"
+               "</executions></plugin></plugins></build></project>")
+        cmd = self.comando(pom)
+        self.assertNotIn(f"{diagnose.JACOCO}:prepare-agent", cmd)
+        self.assertIn(f"{diagnose.JACOCO}:report", cmd)
 
     def test_sem_checkstyle_xml_nao_corre_checkstyle(self):
         cmd = self.comando("<project/>", com_checkstyle_xml=False)

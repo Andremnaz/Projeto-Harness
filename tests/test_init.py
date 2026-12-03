@@ -139,5 +139,26 @@ class TestCheckNoProjetoExistente(BaseProjetoExistente):
             executar=lambda p, c: sandbox.executar_docker(p, c, avisar=lambda m: None)))
 
 
+@unittest.skipUnless(sandbox.docker_disponivel(), "Docker não disponível")
+class TestProjetoComJacocoNoPom(unittest.TestCase):
+    """Issue #6: projeto com o JaCoCo no pom só com prepare-agent (como um guião real).
+    Antes, a imagem ficava sem o plugin do .jar e o check parava sem verificar o estilo."""
+
+    def test_check_no_docker_verifica_tudo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = Path(tmp) / "datas"
+            shutil.copytree(EXISTENTE.parent / "projeto-com-jacoco", pasta)
+            scaffold.adotar_projeto(pasta)
+            d = diagnose.diagnosticar(
+                pasta, executar=lambda p, c: sandbox.executar_docker(p, c, avisar=lambda m: None))
+        self.assertEqual([], d.por_ferramenta("maven"), d.saida_maven[-2000:])
+        self.assertEqual(5, d.testes_total)
+        for ferramenta in ["checkstyle", "pmd", "cpd"]:
+            with self.subTest(ferramenta=ferramenta):
+                self.assertTrue(d.verificou(ferramenta))
+        self.assertIsNotNone(d.cobertura)          # o report é acrescentado pelo check
+        self.assertTrue(d.ok, [(p.ferramenta, p.mensagem) for p in d.problemas])
+
+
 if __name__ == "__main__":
     unittest.main()
