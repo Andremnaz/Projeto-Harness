@@ -64,6 +64,17 @@ def estraga_o_codigo(prompt):
     return "```java\n" + c.replace("return", "retrun", 1) + "```"
 
 
+def so_o_import_do_desconto(prompt):
+    """Como o modelo real fez: tira o import mas esquece o >= (resolve só parte)."""
+    nome, c = _ficheiro_e_codigo(prompt)
+    return "```java\n" + c.replace("import java.util.List;\n\n", "") + "```"
+
+
+def so_o_maior_ou_igual_do_desconto(prompt):
+    _, c = _ficheiro_e_codigo(prompt)
+    return "```java\n" + c.replace("totalCentimos > LIMIAR", "totalCentimos >= LIMIAR") + "```"
+
+
 def hipotese(_prompt):
     return "Hipótese: o stock é retirado antes de o pagamento ser confirmado."
 
@@ -89,36 +100,50 @@ class TestExtrairCodigo(unittest.TestCase):
 
 
 class TestAvaliar(unittest.TestCase):
-    """Só se aceita se os problemas da tarefa desapareceram e não apareceram outros."""
+    """Aceita-se se compila, resolveu PELO MENOS UM problema e não apareceu nenhum novo
+    (progresso parcial). _avaliar devolve (resolvidos, motivo da rejeição ou None)."""
 
     def setUp(self):
         self.alvo = Problema("checkstyle", "m", "src/main/A.java", 3, "NeedBraces")
+        self.alvo2 = Problema("pmd", "m", "src/main/A.java", 8, "UnusedLocalVariable")
         self.outro = Problema("pmd", "m", "src/main/B.java", 9, "UnusedLocalVariable")
-        self.antes = Diagnostico([self.alvo, self.outro], compilou=True)
-        self.tarefa = triage.Tarefa("src/main/A.java", [self.alvo])
+        self.antes = Diagnostico([self.alvo, self.alvo2, self.outro], compilou=True)
+        self.tarefa = triage.Tarefa("src/main/A.java", [self.alvo, self.alvo2])
 
-    def test_resolvido_sem_problemas_novos(self):
-        depois = Diagnostico([self.outro], compilou=True)
-        self.assertIsNone(agent._avaliar(self.antes, depois, self.tarefa))
+    def test_resolveu_tudo(self):
+        resolvidos, motivo = agent._avaliar(self.antes, Diagnostico([self.outro], compilou=True),
+                                            self.tarefa)
+        self.assertIsNone(motivo)
+        self.assertEqual([self.alvo, self.alvo2], resolvidos)
 
-    def test_nao_resolveu(self):
-        depois = Diagnostico([self.alvo, self.outro], compilou=True)
-        self.assertIn("não resolveu", agent._avaliar(self.antes, depois, self.tarefa))
+    def test_resolveu_parte_e_aceite(self):
+        depois = Diagnostico([self.alvo2, self.outro], compilou=True)
+        resolvidos, motivo = agent._avaliar(self.antes, depois, self.tarefa)
+        self.assertIsNone(motivo)
+        self.assertEqual([self.alvo], resolvidos)
 
-    def test_criou_problemas_novos(self):
+    def test_nao_resolveu_nenhum(self):
+        resolvidos, motivo = agent._avaliar(self.antes, self.antes, self.tarefa)
+        self.assertEqual([], resolvidos)
+        self.assertIn("não resolveu nenhum", motivo)
+
+    def test_criou_problemas_novos_mesmo_resolvendo_outros(self):
         novo = Problema("teste", "falhou", "src/test/ATest.java", 5, "ATest.x")
         depois = Diagnostico([self.outro, novo], compilou=True)
-        self.assertIn("criou problemas novos", agent._avaliar(self.antes, depois, self.tarefa))
+        _, motivo = agent._avaliar(self.antes, depois, self.tarefa)
+        self.assertIn("criou problemas novos", motivo)
 
     def test_nao_compila(self):
         depois = Diagnostico([Problema("compilacao", "erro", "src/main/A.java", 1)],
                              compilou=False)
-        self.assertIn("não compila", agent._avaliar(self.antes, depois, self.tarefa))
+        _, motivo = agent._avaliar(self.antes, depois, self.tarefa)
+        self.assertIn("não compila", motivo)
 
     def test_mudar_de_linha_nao_conta_como_problema_novo(self):
         mudou_de_linha = Problema("pmd", "m", "src/main/B.java", 7, "UnusedLocalVariable")
-        depois = Diagnostico([mudou_de_linha], compilou=True)
-        self.assertIsNone(agent._avaliar(self.antes, depois, self.tarefa))
+        _, motivo = agent._avaliar(self.antes, Diagnostico([mudou_de_linha], compilou=True),
+                                   self.tarefa)
+        self.assertIsNone(motivo)
 
 
 class TestPrompt(unittest.TestCase):
@@ -206,7 +231,28 @@ class TestFixBuggyShop(unittest.TestCase):
             self.assertEqual(11, len(r.antes.problemas))
             self.assertEqual(2, len(r.depois.problemas))
             self.assertEqual({"teste", "cpd"}, {a.problema.ferramenta for a in r.avisos})
-            self.assertTrue(all(a.hipotese.startswith("Hipótese") for a in r.avisos))
+            # Hipótese só para o teste a falhar (no código duplicado a mensagem já chega).
+            hipoteses = {a.problema.ferramenta: a.hipotese for a in r.avisos}
+            self.assertTrue(hipoteses["teste"].startswith("Hipótese"))
+            self.assertEqual("", hipoteses["cpd"])
+
+    def test_progresso_parcial_e_aceite_e_o_resto_tentado_a_seguir(self):
+        # Reproduz o que o qwen2.5-coder:7b fez no Desconto.java: em cada resposta resolve
+        # só parte. Com progresso parcial, as duas partes ficam (dois commits).
+        with tempfile.TemporaryDirectory() as tmp:
+            pasta = _projeto_git(tmp)
+            from harness import policy
+            politica = policy.Politica(max_iteracoes=2)    # só o primeiro ficheiro (Desconto)
+            modelo = llm.ModeloFalso([so_o_import_do_desconto, so_o_maior_ou_igual_do_desconto])
+            r = agent.corrigir(pasta, modelo, politica, executar=diagnose.executar_local,
+                               avisar=lambda m: None, com_hipoteses=False)
+            self.assertEqual(2, len(r.commits))
+            self.assertTrue(all(f.endswith("Desconto.java") for _, f, _ in r.commits))
+            self.assertEqual(["UnnecessaryImport", "UnusedImports"], r.commits[0][2])
+            self.assertEqual(["DescontoTest.descontoExatamenteEm100Euros"], r.commits[1][2])
+            # O segundo prompt já só pede o que faltava.
+            self.assertNotIn("UnusedImports", modelo.prompts[1])
+            self.assertEqual(11 - 3, len(r.depois.problemas))
 
     def test_codigo_que_nao_compila_e_desfeito_e_passa_a_aviso(self):
         with tempfile.TemporaryDirectory() as tmp:

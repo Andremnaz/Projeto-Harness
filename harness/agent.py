@@ -5,11 +5,13 @@ O ciclo, para cada ficheiro que a triagem mandou corrigir:
     1. a harness pede ao modelo o ficheiro corrigido (o modelo só devolve texto);
     2. a POLÍTICA verifica a proposta (ficheiro permitido, tamanho, texto proibido);
     3. a harness grava-a e corre o CHECK (na sandbox Docker): o juiz é o Maven, não o modelo;
-    4. se os problemas desse ficheiro desapareceram e não apareceram outros → commit;
+    4. se ficaram MENOS problemas nesse ficheiro e não apareceu NENHUM novo → commit
+       (mesmo que só tenha resolvido parte: o que falta é tentado a seguir, já em cima do
+       ficheiro melhorado — progresso parcial, ver ADR 0006);
        senão → a alteração é desfeita e tenta-se outra vez (com o motivo da falha);
-    5. depois de max_tentativas_por_problema falhadas, o problema passa a AVISO.
+    5. depois de max_tentativas_por_problema falhadas seguidas, o que falta passa a AVISO.
 
-Os problemas que a triagem mandou só avisar (ex.: regra de negócio em várias classes)
+Os problemas que a triagem mandou só avisar 
 nunca são alterados: o relatório junta os factos (teste, mensagem, classes envolvidas) e
 uma hipótese do modelo, marcada como hipótese.
 
@@ -71,37 +73,49 @@ def corrigir(pasta, modelo, politica=None, executar=diagnose.executar_local,
 
         iteracoes = 0
         for tarefa in tarefas:
-            corrigido = False
+            falhas = 0               # tentativas falhadas SEGUIDAS neste ficheiro
             motivo_anterior = ""
-            for numero in range(1, politica.max_tentativas_por_problema + 1):
-                if iteracoes >= politica.max_iteracoes:
-                    break
+            while (tarefa.problemas and falhas < politica.max_tentativas_por_problema
+                   and iteracoes < politica.max_iteracoes):
                 iteracoes += 1
-                avisar(f"[{iteracoes}] {_nome(tarefa.ficheiro)} (tentativa {numero})...")
-                aceite, motivo, novo_diag = _tentar(pasta, tarefa, atual, modelo, politica,
-                                                    executar, motivo_anterior)
+                avisar(f"[{iteracoes}] {_nome(tarefa.ficheiro)} "
+                       f"({len(tarefa.problemas)} problema(s))...")
+                aceite, motivo, novo_diag, resolvidos = _tentar(
+                    pasta, tarefa, atual, modelo, politica, executar, motivo_anterior)
                 resultado.tentativas.append(Tentativa(tarefa.ficheiro, aceite, motivo))
-                if aceite:
-                    regras = sorted({p.regra or p.ferramenta for p in tarefa.problemas})
-                    resultado.commits.append((_commit(pasta, tarefa.ficheiro, regras),
-                                              tarefa.ficheiro, regras))
-                    atual = novo_diag
-                    corrigido = True
+                if not aceite:
+                    avisar(f"    rejeitado: {motivo}")
+                    falhas += 1
+                    motivo_anterior = motivo
+                    continue
+
+                regras = sorted({p.regra or p.ferramenta for p in resolvidos})
+                resultado.commits.append((_commit(pasta, tarefa.ficheiro, regras),
+                                          tarefa.ficheiro, regras))
+                atual = novo_diag
+                # O que falta, com as linhas atualizadas pelo novo diagnóstico.
+                chaves = {_chave(p) for p in tarefa.problemas} - {_chave(p) for p in resolvidos}
+                tarefa.problemas = [p for p in atual.problemas if _chave(p) in chaves]
+                falhas, motivo_anterior = 0, ""
+                if tarefa.problemas:
+                    avisar(f"    corrigido em parte ({', '.join(regras)}); "
+                           f"falta: {_resumo(tarefa.problemas)}")
+                else:
                     avisar(f"    corrigido ({', '.join(regras)})")
-                    break
-                avisar(f"    rejeitado: {motivo}")
-                motivo_anterior = motivo
-            if not corrigido:
-                for problema in tarefa.problemas:
-                    avisos.append(triage.Aviso(
-                        problema, "o agente não conseguiu corrigir dentro dos limites",
-                        [tarefa.ficheiro]))
+
+            for problema in tarefa.problemas:
+                avisos.append(triage.Aviso(
+                    problema, "o agente não conseguiu corrigir dentro dos limites",
+                    [tarefa.ficheiro]))
 
         resultado.depois = atual
         resultado.avisos = avisos
         if com_hipoteses:
+            # Só para testes a falhar: é aí que uma explicação ajuda (nos avisos de estilo a
+            # própria mensagem já diz o que está mal) e cada hipótese custa tempo de modelo.
             for aviso in avisos:
-                aviso.hipotese = _hipotese(pasta, aviso, modelo)
+                if aviso.problema.ferramenta == "teste":
+                    aviso.hipotese = _hipotese(pasta, aviso, modelo)
         return resultado
     finally:
         # Voltar sempre ao branch original (mesmo com erro): o código do utilizador fica
@@ -113,44 +127,48 @@ def corrigir(pasta, modelo, politica=None, executar=diagnose.executar_local,
 
 
 def _tentar(pasta, tarefa, atual, modelo, politica, executar, motivo_anterior):
-    """Uma tentativa de corrigir um ficheiro. Devolve (aceite, motivo, novo diagnóstico)."""
+    """Uma tentativa de corrigir um ficheiro.
+
+    Devolve (aceite, motivo da rejeição, novo diagnóstico, problemas resolvidos).
+    """
     caminho = pasta / tarefa.ficheiro
     original = caminho.read_text(encoding="utf-8")
     resposta = modelo.perguntar(construir_prompt(pasta, tarefa, original, motivo_anterior))
     novo = extrair_codigo(resposta)
     if novo is None:
-        return False, "a resposta do modelo não tinha o ficheiro em código Java", None
+        return False, "a resposta do modelo não tinha o ficheiro em código Java", None, []
 
     motivos = policy.validar(politica, tarefa.ficheiro, original, novo)
     if motivos:
-        return False, "; ".join(motivos), None
+        return False, "; ".join(motivos), None, []
 
     caminho.write_text(novo, encoding="utf-8")
     novo_diag = diagnose.diagnosticar(pasta, executar)
-    motivo = _avaliar(atual, novo_diag, tarefa)
+    resolvidos, motivo = _avaliar(atual, novo_diag, tarefa)
     if motivo:
         caminho.write_text(original, encoding="utf-8")    # desfazer
-        return False, motivo, None
-    return True, "", novo_diag
+        return False, motivo, None, []
+    return True, "", novo_diag, resolvidos
 
 
 def _avaliar(antes, depois, tarefa):
-    """Motivo para rejeitar o resultado do check depois da alteração (None = aceite).
+    """Compara o check antes e depois da alteração. Devolve (resolvidos, motivo).
 
-    Aceite só se TODOS os problemas da tarefa desapareceram e NENHUM problema novo
-    apareceu (as linhas mudam com as alterações, por isso compara-se sem a linha).
+    Aceite (motivo None) se compila, resolveu PELO MENOS UM problema da tarefa e não
+    apareceu NENHUM problema novo. Pode ficar parte por resolver (progresso parcial).
+    As linhas mudam com as alterações, por isso os problemas comparam-se sem a linha.
     """
     if not depois.compilou:
-        return "a alteração não compila: " + _resumo(depois.por_ferramenta("compilacao"))
-    chaves_depois = {_chave(p) for p in depois.problemas}
-    por_resolver = [p for p in tarefa.problemas if _chave(p) in chaves_depois]
-    if por_resolver:
-        return "não resolveu: " + _resumo(por_resolver)
+        return [], "a alteração não compila: " + _resumo(depois.por_ferramenta("compilacao"))
     chaves_antes = {_chave(p) for p in antes.problemas}
     novos = [p for p in depois.problemas if _chave(p) not in chaves_antes]
     if novos:
-        return "criou problemas novos: " + _resumo(novos)
-    return None
+        return [], "criou problemas novos: " + _resumo(novos)
+    chaves_depois = {_chave(p) for p in depois.problemas}
+    resolvidos = [p for p in tarefa.problemas if _chave(p) not in chaves_depois]
+    if not resolvidos:
+        return [], "não resolveu nenhum problema: " + _resumo(tarefa.problemas)
+    return resolvidos, None
 
 
 def _chave(problema):
@@ -228,10 +246,13 @@ def _hipotese(pasta, aviso, modelo):
             texto = caminho.read_text(encoding="utf-8")
             tamanho += len(texto)
             partes += ["", f"`{relativo}`:", "```java", texto, "```"]
-    try:
-        return modelo.perguntar("\n".join(partes)).strip()
-    except Exception as erro:       # a hipótese é um extra: se falhar, o aviso continua
-        return f"(sem hipótese: {erro})"
+    erro = None
+    for _ in range(2):              # o Ollama às vezes falha (ex.: HTTP 500): tenta 2 vezes
+        try:
+            return modelo.perguntar("\n".join(partes)).strip()
+        except Exception as e:      # a hipótese é um extra: se falhar, o aviso continua
+            erro = e
+    return f"(sem hipótese: {erro})"
 
 
 # ---------------------------------------------------------------- Git
