@@ -246,12 +246,15 @@ def _hipotese(pasta, aviso, modelo):
             texto = caminho.read_text(encoding="utf-8")
             tamanho += len(texto)
             partes += ["", f"`{relativo}`:", "```java", texto, "```"]
-    erro = None
-    for _ in range(2):              # o Ollama às vezes falha (ex.: HTTP 500): tenta 2 vezes
+    erro = "o modelo não deu resposta"
+    for _ in range(2):              # o Ollama às vezes falha (HTTP 500, resposta vazia): 2 vezes
         try:
-            return modelo.perguntar("\n".join(partes)).strip()
+            resposta = modelo.perguntar("\n".join(partes)).strip()
         except Exception as e:      # a hipótese é um extra: se falhar, o aviso continua
             erro = e
+            continue
+        if resposta:
+            return resposta
     return f"(sem hipótese: {erro})"
 
 
