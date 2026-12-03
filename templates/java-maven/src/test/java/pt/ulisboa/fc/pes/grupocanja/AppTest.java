@@ -1,4 +1,4 @@
-// Mesmo package da App 
+// Mesmo package da App
 package pt.ulisboa.fc.pes.grupocanja;
 
 // import static: permite escrever assertEquals em vez de Assertions.assertEquals.

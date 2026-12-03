@@ -1,0 +1,37 @@
+# pre-commit (t5): verificações automáticas ANTES de cada commit.
+# O "harness new" já deixa os hooks instalados (se o pre-commit existir no PC);
+# num projeto existente: pre-commit install
+#
+# São verificações RÁPIDAS (segundos): formatação dos ficheiros e estilo do código.
+# Os testes NÃO correm aqui de propósito (como discutido na t5): às vezes é útil fazer
+# commit de um teste que mostra um bug. Os testes correm no "mvn verify" e na CI.
+#
+# Para correr à mão em todos os ficheiros: pre-commit run --all-files
+
+repos:
+  # Hooks genéricos, com versão fixa (reprodutibilidade).
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace      # espaços no fim das linhas
+      - id: end-of-file-fixer        # ficheiros acabam com uma linha vazia
+      - id: check-yaml               # YAML válido (ex.: a CI)
+      - id: check-xml                # XML válido (ex.: pom.xml, checkstyle.xml)
+      - id: check-merge-conflict     # restos de conflitos (<<<<<<<) esquecidos
+      - id: check-added-large-files  # ficheiros grandes por engano
+
+  # Checkstyle com as regras do projeto. Chamado com versão fixa e com o checkstyle.xml,
+  # por isso funciona mesmo que o plugin não esteja no pom.xml (projetos existentes).
+  - repo: local
+    hooks:
+      - id: checkstyle
+        name: Checkstyle (regras do checkstyle.xml)
+        language: system
+        entry: >-
+          mvn -q -B org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:check
+          -Dcheckstyle.config.location=checkstyle.xml
+          -Dcheckstyle.includeTestSourceDirectory=true
+          -Dcheckstyle.consoleOutput=true
+          -Dcheckstyle.violationSeverity=warning
+        files: \.java$
+        pass_filenames: false
