@@ -249,6 +249,33 @@ faz "batota" de propósito.)
   sem GPU), `--sem-hipoteses` (mais rápido) e `--sem-docker` (sem sandbox: o código
   proposto pelo modelo corre no PC).
 
+### Resultados com o modelo real
+
+`harness fix` no `buggy-shop` (11 problemas plantados, ver
+[`examples/ERROS.md`](examples/ERROS.md)), com o `qwen2.5-coder:7b` no CPU (sem GPU), na
+sandbox Docker:
+
+| | Regra "tudo ou nada" | Progresso parcial (atual) |
+|---|---|---|
+| Problemas | 11 → **9** | 11 → **3** |
+| Correções aceites (commits) | 1 | 5 |
+| Ficheiros corrigidos | `Relatorio` | `Relatorio`, `Desconto`; `Carrinho` em parte |
+| Tentativas rejeitadas pela harness | 4 | 3 (todas: "não compila") |
+| Avisos | 9 | 3 |
+| Tempo | 18,6 min | 28,8 min |
+
+- Com a regra antiga, o modelo resolvia **metade** do `Desconto.java` em cada tentativa (só o
+  import, ou só o `>=`) e as duas eram deitadas fora. Com progresso parcial, as duas partes
+  ficam, cada uma no seu commit. Foi esta experiência que levou à mudança (ADR 0006).
+- Os 3 problemas que ficam são os esperados: o **checkout** (regra de negócio em 5 classes:
+  só aviso, por decisão da triagem), o **código duplicado** (só aviso) e o `import *` do
+  `Carrinho`, que o modelo nunca conseguiu trocar por imports explícitos que compilassem
+  (as 3 propostas foram rejeitadas pelo `check`).
+- A hipótese do modelo para o checkout **estava errada** (culpou o `Stock.retirar`; o erro é
+  a ordem no `Checkout`). É por isso que aparece sempre marcada como hipótese.
+- Em CPU, o modelo usa o processador a 100% durante o `fix` (calor, ruído). O modelo
+  `qwen2.5-coder:3b` é mais leve.
+
 ### Os limites do agente: `harness.toml`
 
 Cada projeto tem um `harness.toml` (criado pelo `new` e pelo `init`) com os limites que o

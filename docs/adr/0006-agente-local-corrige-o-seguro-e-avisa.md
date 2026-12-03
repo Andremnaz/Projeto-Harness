@@ -22,10 +22,17 @@ contas nem custos e sem enviar o código para fora da máquina.
    configuração), máximo de linhas por correção, texto proibido (`@SuppressWarnings`,
    `CHECKSTYLE:OFF`, ...). Formato TOML porque o Python lê-o sem dependências (`tomllib`).
 3. **O juiz é o `check`, não o modelo.** Cada proposta aceite pela política é gravada e o
-   projeto é verificado outra vez (na sandbox Docker). Só há commit se os problemas desse
-   ficheiro desapareceram **e** não apareceram outros. Senão, a alteração é desfeita e
-   tenta-se de novo com o motivo da falha; ao fim de `max_tentativas_por_problema`, o
-   problema passa a aviso.
+   projeto é verificado outra vez (na sandbox Docker). Há commit se compila, ficaram
+   **menos** problemas nesse ficheiro **e não apareceu nenhum novo** (progresso parcial: o
+   que falta é tentado a seguir, em cima do ficheiro melhorado). Senão, a alteração é
+   desfeita e tenta-se de novo com o motivo da falha; ao fim de
+   `max_tentativas_por_problema` falhas seguidas, o que falta passa a aviso.
+
+   *Revisto a 2026-12-03 com dados reais.* A primeira versão exigia que **todos** os
+   problemas do ficheiro ficassem resolvidos numa só resposta. Com o `qwen2.5-coder:7b`, o
+   modelo resolvia metade de cada vez e tudo era deitado fora (11 → 9 problemas). Com
+   progresso parcial, no mesmo projeto: 11 → 3 (ver README, "Resultados com o modelo real").
+   A segurança é a mesma: continua a ser obrigatório compilar e não criar problemas novos.
 4. **Triagem determinística: corrigir o seguro, avisar o resto** (`harness/triage.py`).
    Passam a aviso: ferramentas em `so_avisar` (ex.: código duplicado), ficheiros
    protegidos, e testes a falhar que usam mais de `max_classes_envolvidas` classes do
@@ -59,3 +66,6 @@ contas nem custos e sem enviar o código para fora da máquina.
 - **−** A triagem por número de classes é uma heurística: pode avisar um caso simples ou
   tentar um caso difícil. Neste último, o `check` rejeita a correção se ela não resolver.
 - **−** A hipótese dos avisos pode estar errada; por isso aparece sempre marcada como tal.
+  No teste real, a hipótese para o checkout estava de facto errada.
+- **−** Progresso parcial pode gerar vários commits pequenos para o mesmo ficheiro (o que,
+  em Git, é boa prática: um commit por propósito).
