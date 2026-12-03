@@ -54,5 +54,11 @@ sequer tinham corrido, o que era enganador.
   só o `harness check` as corre. Quem quiser tê-las sempre tem de as pôr no pom.
 - **−** O Checkstyle chamado pela linha de comandos usa o motor que vem com o plugin
   (mais antigo do que o do template), que pode não perceber sintaxe Java muito recente.
+- **−** Combinar as ferramentas do pom com as da harness tem armadilhas. Exemplo real
+  (issue #6, encontrado ao testar um projeto de um guião): com o JaCoCo já no pom, o
+  aquecimento da imagem juntava um segundo agente de cobertura, a JVM dos testes rebentava
+  e a imagem ficava sem o plugin do `.jar`. Corrigido com um aquecimento em passos
+  independentes e com a regra "nunca dois `prepare-agent`"; há um teste de integração
+  para este caso (`tests/fixtures/projeto-com-jacoco`).
 - **−** Projetos com configurações invulgares (ex.: `argLine` do surefire sem `@{argLine}`)
   podem ficar sem cobertura. Gradle e vários módulos não são suportados.
