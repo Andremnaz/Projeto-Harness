@@ -1,8 +1,7 @@
 """Interface de linha de comandos da harness.
 
 Este módulo só trata do terminal: lê os argumentos, chama o módulo que faz o trabalho
-e mostra mensagens. A lógica fica noutros módulos
-para poder ser testada sem simular o terminal.
+e mostra mensagens. A lógica fica noutros módulos.
 """
 
 import argparse
