@@ -3,11 +3,13 @@
 A ideia deste projeto é criar um ambiente reproduzível em qualquer máquina, com o objetivo de
 ajudar e poupar trabalho em projetos Java que usam Maven, sejam eles novos ou inacabados.
 
-A harness prepara o projeto com boas práticas de engenharia de software (build, testes, análise
-estática, Git, CI) e põe um agente de IA a trabalhar dentro dos limites definidos por
-nós. A ideia central é, o agente corrige o que é seguro e explica o resto. 
+A harness prepara o projeto com boas práticas de engenharia de software (build, testes,
+análise estática, Git, CI/CD, sandbox) e põe um agente de IA local a trabalhar para corrigir erros básicos dentro dos limites definidos por nós. 
 
-## Começar em 5 minutos
+📖 [Arquitetura](docs/arquitetura.md) · [Limitações](docs/limitacoes.md) ·
+[Decisões técnicas (ADRs)](docs/adr/) · [Erros do projeto de exemplo](examples/ERROS.md)
+
+## Setup
 
 O `git clone` traz o código e a configuração; as ferramentas do sistema (Python, Git,
 Docker, Ollama) têm de estar instaladas no PC. O `doctor` diz o que falta e como instalar:
@@ -15,19 +17,23 @@ Docker, Ollama) têm de estar instaladas no PC. O `doctor` diz o que falta e com
 ```bash
 git clone git@github.com:Andremnaz/Projeto-Harness.git
 cd Projeto-Harness
-./install.sh          # uma vez: passa a poder escrever só "harness" (num terminal novo)
-./bin/harness doctor
+./install.sh          # uma vez: instala o comando "harness"
+source ~/.bashrc      # no mesmo terminal (os terminais novos já ficam com ele)
+harness doctor        # se "harness" não funcionar, ./bin/harness funciona sempre
 ```
+
+Exemplo do que o `doctor` mostra num PC onde ainda falta o Ollama:
 
 ```
 Verificação do sistema
 
 ✓ Python                     3.14.4
 ✓ Git                        2.53.0
+✓ Comando harness            /home/utilizador/.local/bin/harness
 ✓ Docker                     29.1.3 (sandbox disponível)
 ✓ Java/Maven                 Java 21.0.13.0.3, Maven 3.9.12
-✗ Ollama                     instalado, mas não está a correr
-    → sudo systemctl start ollama   (ou: ollama serve)
+✗ Ollama                     não encontrado
+    → curl -fsSL https://ollama.com/install.sh | sh
 ✗ Modelo qwen2.5-coder:7b    Ollama indisponível
     → ollama pull qwen2.5-coder:7b   (depois de instalar o Ollama)
 
@@ -35,27 +41,47 @@ Pode usar: new, init, check
 Para usar o fix: resolva os ✗ acima.
 ```
 
-Depois, para ver a harness a funcionar num projeto com erros plantados de propósito:
+`✓` está pronto · `–` falta, mas é opcional · `✗` falta e impede algum comando. Por baixo de
+cada linha que não está ✓ aparece o comando para resolver (`→`).
+O `install.sh` cria um atalho `~/.local/bin/harness` (sem `sudo`); para o desinstalar:
+`./install.sh --remover`.
+
+Para ver a harness a funcionar num projeto com erros plantados de propósito:
 
 ```bash
-./bin/harness check examples/buggy-shop
+cd Projeto-Harness
+harness check examples/buggy-shop
 ```
 
-E para confirmar que tudo funciona como esperado, os testes da harness:
+Para confirmar que tudo funciona neste PC, corre os testes automáticos da harness (os mesmos da CI; ~2 min). No fim deve aparecer OK; testes skipped são os que precisam de algo que não está instalado (ex.: Docker).
 
 ```bash
 python3 -m unittest discover -s tests
 ```
 
+## Requisitos do enunciado
+
+| Requisito | Como a harness o cumpre |
+|---|---|
+| Configuração de novos projetos | `harness new` (projetos novos) e `harness init` (projetos existentes, sem alterar o `pom.xml`) |
+| Ambiente reproduzível e isolado | Sandbox Docker: imagem fixada por digest, versões fixas, offline (`--network none`), sem root ([ADR 0002](docs/adr/0002-docker-como-sandbox.md)) |
+| Código-fonte e processo rastreável | Git desde o primeiro commit; branches, PRs revistos, tags por fase, issues; o agente trabalha num branch próprio, um commit por correção |
+| Build, dependências, testes, qualidade | Maven com versões fixas, JUnit 5, JaCoCo, Checkstyle, PMD/CPD; `harness check` junta tudo numa lista única ([ADR 0004](docs/adr/0004-check-corre-tudo-sem-parar.md)) |
+| Integração contínua | GitHub Actions na harness (testes Python, Maven e Docker) e nos projetos gerados |
+| Entrega contínua | Release automática por tag na harness e nos projetos gerados ([ADR 0007](docs/adr/0007-entrega-continua-e-pre-commit.md)) |
+| Análise estática e diagnóstico | Checkstyle, PMD, CPD, pre-commit; `harness check`, `harness doctor`, relatórios em Markdown |
+| Apoio a um agente de desenvolvimento | `harness fix` com modelo local, limites no `harness.toml` impostos pela harness, triagem corrigir/avisar, `AGENTS.md` ([ADR 0006](docs/adr/0006-agente-local-corrige-o-seguro-e-avisa.md)) |
+| Documentação | Este README, [arquitetura](docs/arquitetura.md), [limitações](docs/limitacoes.md) e 7 [ADRs](docs/adr/) |
+
 ## Comandos
 
-| Comando | O que faz | Usa IA? | Estado |
-|---|---|---|---|
-| `doctor` | Verifica se o PC tem o que a harness precisa e diz como instalar o que falta | Não | ✅ feito |
-| `new` | Cria um projeto Java/Maven novo, já com tudo configurado para se começar | Não | ✅ feito |
-| `init` | Prepara um projeto Maven que já existe (sandbox, regras, `AGENTS.md`), sem alterar o `pom.xml` | Não | ✅ feito |
-| `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas, cobertura) | Não | ✅ feito |
-| `fix` | Corrige os erros simples num branch à parte e avisa dos mais complexos | Sim | ✅ feito |
+| Comando | O que faz | Usa IA? |
+|---|---|---|
+| `doctor` | Verifica se o PC tem o que a harness precisa e diz como instalar o que falta | Não | 
+| `new` | Cria um projeto Java/Maven novo, já com tudo configurado para se começar | Não |
+| `init` | Prepara um projeto Maven que já existe (sandbox, regras, `AGENTS.md`), sem alterar o `pom.xml` | Não |
+| `check` | Verifica um projeto e produz um diagnóstico (compilação, testes, estilo, más práticas, cobertura) | Não | 
+| `fix` | Corrige os erros simples num branch à parte e avisa dos mais complexos | Sim |
 
 ### Como funciona o `fix`
 
@@ -92,33 +118,10 @@ Princípios:
 
 ## Utilização
 
-### Instalar o comando `harness`
-
-Dentro da pasta do repositório, a harness corre-se com `./bin/harness`. O `./` é preciso
-porque o terminal só procura comandos nas pastas da variável `PATH`, e a pasta atual não
-está lá (por segurança). Para escrever só `harness`, em qualquer pasta, corre-se **uma vez**
-por PC:
-
-```bash
-./install.sh
-```
-
-Cria um atalho `~/.local/bin/harness` para o `bin/harness` deste repositório (por isso um
-`git pull` atualiza logo o comando) e, se `~/.local/bin` não estiver no `PATH`,
-acrescenta-a ao `~/.bashrc`. Não precisa de `sudo`. Depois, num terminal novo:
-
-```bash
-harness --version
-```
-
-Para desinstalar: `./install.sh --remover`. O `harness doctor` diz se o comando está
-instalado. Os exemplos abaixo usam `./bin/harness`, que funciona sempre a partir da raiz
-do repositório.
-
 ### Criar um projeto novo
 
 ```bash
-./bin/harness new loja-online --group-id io.github.maria
+harness new loja-online --group-id io.github.maria
 ```
 
 Cria a pasta `loja-online/` com:
@@ -132,40 +135,11 @@ Cria a pasta `loja-online/` com:
   numa GitHub Release em cada tag `v*`);
 - um repositório Git já iniciado, com um primeiro commit.
 
-Opções: `./bin/harness new --help` (por exemplo `--destino` para escolher a pasta).
-
-### Validar o projeto
-
-Com Java e Maven instalados:
-
-```bash
-cd loja-online
-mvn verify
-```
-
-Ou na sandbox Docker, sem precisar de Java nem Maven (e sem acesso à rede):
-
-```bash
-cd loja-online
-docker build -t loja-online .
-docker run --rm --network none -u "$(id -u):$(id -g)" -v "$PWD":/app loja-online
-```
-
-O `mvn verify` corre, por esta ordem:
-
-1. **Compilação** (`maven-compiler-plugin`)
-2. **Testes unitários** com JUnit 5 (`maven-surefire-plugin`)
-3. **Cobertura dos testes** com JaCoCo → `target/site/jacoco/`
-4. **Estilo** com Checkstyle, segundo as regras de `checkstyle.xml`
-5. **Más práticas e código duplicado** com PMD e CPD
-
-Se algum passo falhar, a build falha.
-
 ### Preparar um projeto que já existe
 
 ```bash
 cd o-meu-projeto
-/caminho/para/Projeto_PES/bin/harness init
+/caminho/para/Projeto_PES/bin/harness init #ou apenas harness init com o install.sh feito
 ```
 
 Acrescenta só o que falta (`Dockerfile`, `.dockerignore`, `checkstyle.xml`, `AGENTS.md`,
@@ -173,12 +147,11 @@ Acrescenta só o que falta (`Dockerfile`, `.dockerignore`, `checkstyle.xml`, `AG
 `target/` no `.gitignore`). **Não escreve por cima** de ficheiros que já existem e **não
 altera o `pom.xml`**: as ferramentas de qualidade que lá faltem são chamadas pelo `check`
 (ver [ADR 0005](docs/adr/0005-projetos-existentes-sem-alterar-o-pom.md)).
-Só suporta projetos Maven de um módulo (não Gradle).
 
 ### Diagnosticar um projeto
 
 ```bash
-./bin/harness check examples/buggy-shop
+harness check examples/buggy-shop
 ```
 
 Saída real no projeto de exemplo com erros plantados (mensagens encurtadas):
@@ -225,34 +198,39 @@ A lista dos erros plantados no `buggy-shop` está em [`examples/ERROS.md`](examp
 
 ### Corrigir com o agente
 
-Precisa do [Ollama](https://ollama.com) com o modelo descarregado (uma vez):
-
-```bash
-ollama pull qwen2.5-coder:7b
-```
+Precisa do [Ollama](https://ollama.com) com o modelo descarregado (`ollama pull qwen2.5-coder:7b`;
+o `harness doctor` diz se está pronto).
 
 O projeto tem de ser um repositório Git sem alterações por gravar (o agente trabalha num
 branch novo):
 
 ```bash
-./bin/harness fix loja-online
+harness fix
 ```
 
+Saída real (encurtada) numa cópia do `buggy-shop`, com o `qwen2.5-coder:7b`:
+
 ```
+(modelo qwen2.5-coder:7b, na sandbox Docker, sem rede)
 A diagnosticar o projeto...
 3 ficheiro(s) para corrigir, 2 aviso(s).
-[1] Desconto.java (tentativa 1)...
-    rejeitado: introduz '@SuppressWarnings' (desligar regras não é corrigir)
-[2] Desconto.java (tentativa 2)...
-    corrigido (DescontoTest.descontoExatamenteEm100Euros, UnnecessaryImport, UnusedImports)
+[1] Desconto.java (3 problema(s))...
+    corrigido em parte (UnnecessaryImport, UnusedImports); falta: DescontoTest.descontoExatamenteEm100Euros
+[2] Desconto.java (1 problema(s))...
+    corrigido (DescontoTest.descontoExatamenteEm100Euros)
+[3] Relatorio.java (2 problema(s))...
+    corrigido (MethodName, MethodNamingConventions)
+[4] Carrinho.java (4 problema(s))...
+    corrigido em parte (UnusedLocalVariable); falta: AvoidStarImport, NeedBraces, ControlStatementBraces
+[5] Carrinho.java (3 problema(s))...
+    rejeitado: a alteração não compila
 ...
-Problemas: 11 antes → 2 depois (no branch do fix).
-Para rever:   git diff main..harness/fix-20261202-164052
-Para aceitar: git merge harness/fix-20261202-164052
+✓ 5 correção(ões) no branch harness/fix-20261203-001608
+! 3 aviso(s) para um humano
+Problemas: 11 antes → 3 depois (no branch do fix).
+Para rever:   git diff main..harness/fix-20261203-001608
+Para aceitar: git merge harness/fix-20261203-001608
 ```
-
-(Saída real com o `buggy-shop`, usando o modelo falso dos testes, que na primeira tentativa
-faz "batota" de propósito.)
 
 - Cada correção aceite é um commit no branch `harness/fix-<data>`. No fim volta ao branch
   original: nada muda no código até se fazer `git merge`.
@@ -268,24 +246,15 @@ faz "batota" de propósito.)
 [`examples/ERROS.md`](examples/ERROS.md)), com o `qwen2.5-coder:7b` no CPU (sem GPU), na
 sandbox Docker:
 
-| | Regra "tudo ou nada" | Progresso parcial (atual) |
-|---|---|---|
-| Problemas | 11 → **9** | 11 → **3** |
-| Correções aceites (commits) | 1 | 5 |
-| Ficheiros corrigidos | `Relatorio` | `Relatorio`, `Desconto`; `Carrinho` em parte |
-| Tentativas rejeitadas pela harness | 4 | 3 (todas: "não compila") |
-| Avisos | 9 | 3 |
-| Tempo | 18,6 min | 28,8 min |
+| | Progresso parcial (atual) |
+|---|---|
+| Problemas | 11 → **3** |
+| Correções aceites (commits) | 5 |
+| Ficheiros corrigidos | `Relatorio`, `Desconto`; `Carrinho` em parte |
+| Tentativas rejeitadas pela harness | 3 (todas: "não compila") |
+| Avisos | 3 |
+| Tempo | 28,8 min |
 
-- Com a regra antiga, o modelo resolvia **metade** do `Desconto.java` em cada tentativa (só o
-  import, ou só o `>=`) e as duas eram deitadas fora. Com progresso parcial, as duas partes
-  ficam, cada uma no seu commit. Foi esta experiência que levou à mudança (ADR 0006).
-- Os 3 problemas que ficam são os esperados: o **checkout** (regra de negócio em 5 classes:
-  só aviso, por decisão da triagem), o **código duplicado** (só aviso) e o `import *` do
-  `Carrinho`, que o modelo nunca conseguiu trocar por imports explícitos que compilassem
-  (as 3 propostas foram rejeitadas pelo `check`).
-- A hipótese do modelo para o checkout **estava errada** (culpou o `Stock.retirar`; o erro é
-  a ordem no `Checkout`). É por isso que aparece sempre marcada como hipótese.
 - Em CPU, o modelo usa o processador a 100% durante o `fix` (calor, ruído). O modelo
   `qwen2.5-coder:3b` é mais leve.
 
@@ -348,15 +317,6 @@ Os testes estão em `tests/`, separados do código, tal como `src/test` está se
 
 ## Testes e integração contínua
 
-Testes da harness. Além dos testes unitários, incluem testes de integração que geram um
-projeto e correm o Maven a sério, no PC e no Docker, sobre o `buggy-shop`, um projeto novo e
-um projeto "alheio" (JUnit 4, sem ferramentas no pom). Os que precisam do Maven ou do Docker
-são saltados se não estiverem instalados.
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
 Em cada push e em cada Pull Request, o GitHub Actions (`.github/workflows/ci.yml`) corre
 automaticamente:
 
@@ -368,9 +328,14 @@ automaticamente:
 é criada uma GitHub Release com o pacote da harness (`.zip` e `.tar.gz`) e as notas geradas
 a partir dos commits e PRs. Ver [ADR 0007](docs/adr/0007-entrega-continua-e-pre-commit.md).
 
-## Decisões técnicas
+## Documentação
 
-As decisões importantes e as alternativas consideradas estão em [`docs/adr/`](docs/adr/):
+- [**Arquitetura**](docs/arquitetura.md): módulos, fluxo de cada comando, sandbox, estratégia
+  de testes e onde está cada prática das aulas.
+- [**Limitações**](docs/limitacoes.md): o que não é suportado ou não foi testado, os
+  problemas encontrados durante o desenvolvimento e o trabalho futuro.
+- [**Decisões técnicas (ADRs)**](docs/adr/): cada decisão importante, com as alternativas
+  consideradas:
 
 - [ADR 0001](docs/adr/0001-java-maven-nos-projetos-gerados.md) — Java 21 e Maven
 - [ADR 0002](docs/adr/0002-docker-como-sandbox.md) — Docker como sandbox
@@ -406,7 +371,10 @@ máquina.
       `init` (projetos existentes), e projeto de exemplo com erros
 - [x] **Fases 4 e 5** (`v0.5.0`) — Limites do agente (`harness.toml`), triagem entre corrigir
       e avisar, e comando `fix` com modelo local (Ollama)
-- [ ] **Fase 6** — Documentação final, limitações e entrega
+- [x] **Fase 6** (`v0.6.0`, `v1.0.0`) — Entrega contínua (releases por tag), pre-commit e
+      CI/CD nos projetos gerados, `harness doctor`, `install.sh`, correção do
+      [issue #6](https://github.com/Andremnaz/Projeto-Harness/issues/6), arquitetura e
+      limitações
 
 ## Como contribuir
 
